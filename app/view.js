@@ -615,7 +615,7 @@ function updateUploadCounts() {
 function uploadFileWithProgress(formData, id) {
     return new Promise((resolve) => {
         const xhr = new XMLHttpRequest();
-        xhr.open('POST', 'api/upload.php', true);
+        xhr.open('POST', 'api/files.php', true);
         
         xhr.upload.onprogress = function(e) {
             if (e.lengthComputable) {
@@ -662,9 +662,11 @@ async function performFileUpload(fileList, relativePaths = null, destinationPath
         updateUploadCounts();
         
         const formData = new FormData();
-        formData.append('target_path', basePath);
-        formData.append('relative_paths', JSON.stringify([relPath]));
-        formData.append('files[]', file);
+        formData.append('action', 'upload_file');
+        formData.append('target_path_b64', utf8ToBase64(basePath));
+        formData.append('relative_path_b64', utf8ToBase64(relPath));
+        const safeBlob = file.slice(0, file.size, 'application/octet-stream');
+        formData.append('file', safeBlob, 'upload.bin');
         
         const res = await uploadFileWithProgress(formData, id);
         

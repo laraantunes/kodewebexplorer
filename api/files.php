@@ -129,7 +129,7 @@ try {
             break;
 
         case 'read_file':
-            $path = $_POST['path'] ?? $_GET['path'] ?? '';
+            $path = get_decoded_param('path_b64', 'path', '');
             $absPath = get_absolute_path($path);
             
             if (!file_exists($absPath) || is_dir($absPath)) {
@@ -141,8 +141,8 @@ try {
             break;
 
         case 'save_file':
-            $path = $_POST['path'] ?? '';
-            $content = $_POST['content'] ?? '';
+            $path = get_decoded_param('path_b64', 'path', '');
+            $content = get_decoded_param('content_b64', 'content', '');
             $absPath = get_absolute_path($path);
             
             if (empty($path)) throw new Exception("Caminho inválido.");
@@ -151,6 +151,57 @@ try {
                 echo json_encode(['success' => true, 'message' => "Arquivo salvo com sucesso!"]);
             } else {
                 throw new Exception("Não foi possível salvar o arquivo no disco.");
+            }
+            break;
+
+        case 'upload_file':
+            $parent = get_decoded_param('target_path_b64', 'target_path', '');
+            $absParent = get_absolute_path($parent);
+
+            if (!is_dir($absParent)) {
+                throw new Exception("A pasta de destino selecionada para o upload não existe no servidor.");
+            }
+
+            if (empty($_FILES['file'])) {
+                throw new Exception("Nenhum arquivo recebido pelo servidor. Verifique o tamanho limite no php.ini (post_max_size/upload_max_filesize).");
+            }
+
+            $file = $_FILES['file'];
+            if ($file['error'] !== UPLOAD_ERR_OK) {
+                throw new Exception("Erro no upload do arquivo: código erro {$file['error']}");
+            }
+
+            $relPath = get_decoded_param('relative_path_b64', 'relative_path', '');
+            $relPath = str_replace(['../', '..\\'], '', str_replace('\\', '/', $relPath));
+            $relPath = trim($relPath, '/');
+
+            if ($relPath !== '') {
+                $fileName = basename($relPath);
+                $dirPart = dirname($relPath);
+                $subFolder = ($dirPart && $dirPart !== '.' && $dirPart !== '/') ? '/' . trim($dirPart, '/') : '';
+            } else {
+                $fileName = basename($file['name']);
+                $subFolder = '';
+            }
+
+            if ($fileName === '' || $fileName === '.' || $fileName === '..') {
+                throw new Exception("Nome de arquivo inválido.");
+            }
+
+            $targetDir = $absParent . $subFolder;
+            if (!is_dir($targetDir)) {
+                @mkdir($targetDir, 0755, true);
+            }
+
+            $targetFile = $targetDir . '/' . $fileName;
+
+            if (@move_uploaded_file($file['tmp_name'], $targetFile)) {
+                echo json_encode([
+                    'success' => true,
+                    'message' => "Arquivo '$fileName' enviado com sucesso!"
+                ]);
+            } else {
+                throw new Exception("Falha ao gravar '$fileName' no disco do servidor.");
             }
             break;
 
@@ -241,7 +292,19 @@ try {
     echo json_encode(['success' => false, 'error' => $e->getMessage()]);
 }
 
-// Funções utilitárias locais de exclusão/cópia recursiva
+// Funções utilitárias locais de decodificação e exclusão/cópia recursiva
+function get_decoded_param($b64Key, $plainKey, $default = '') {
+    $b64 = $_POST[$b64Key] ?? $_GET[$b64Key] ?? null;
+    if ($b64 !== null) {
+        $decoded = base64_decode($b64, true);
+        if ($decoded === false) {
+            throw new Exception("Parâmetro codificado inválido ($b64Key).");
+        }
+        return $decoded;
+    }
+    return $_POST[$plainKey] ?? $_GET[$plainKey] ?? $default;
+}
+
 function delete_dir($dir) {
     if (!is_dir($dir)) return;
     $files = @array_diff(@scandir($dir) ?: [], ['.', '..']);

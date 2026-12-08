@@ -1,5 +1,15 @@
 // app/api.js - Adaptador de Requisições REST/JSON do KodeWeb Explorer
 
+function utf8ToBase64(str) {
+    const bytes = new TextEncoder().encode(str || '');
+    let binary = '';
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+    }
+    return btoa(binary);
+}
+
 function setApiLoading(loading) {
     const spinner = document.getElementById('sync-spinner');
     if (spinner) spinner.style.display = loading ? 'inline-flex' : 'none';

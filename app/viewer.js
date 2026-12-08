@@ -240,7 +240,7 @@ async function openFileViewer(relPath, fallbackName = '') {
             if (!data.success) { showToast("Erro ao carregar conteúdo do arquivo.", "error"); return; }
             fileContent = data.content;
         } else {
-            const apiRes = await apiGet('files', { action: 'read_file', path: relPath });
+            const apiRes = await apiPost('files', { action: 'read_file', path_b64: utf8ToBase64(relPath) });
             if (!apiRes.success) { showToast("Erro ao carregar conteúdo do arquivo de texto.", "error"); return; }
             fileContent = apiRes.content;
         }
@@ -297,7 +297,11 @@ async function saveAceEditorContent() {
     if (!aceEditorInstance || !currentViewerFilePath) return;
     const newContent = aceEditorInstance.getValue();
     showToast("💾 Salvando alterações no arquivo...", "info");
-    const res = await apiPost('files', { action: 'save_file', path: currentViewerFilePath, content: newContent });
+    const res = await apiPost('files', {
+        action: 'save_file',
+        path_b64: utf8ToBase64(currentViewerFilePath),
+        content_b64: utf8ToBase64(newContent)
+    });
     if (res.success) {
         showToast("Arquivo salvo e atualizado com sucesso na hospedagem!", "success");
         loadCurrentFolder();
