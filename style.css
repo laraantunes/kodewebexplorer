@@ -1531,3 +1531,18 @@ body {
     .kwx-manage-row { flex-wrap: wrap; }
     .kwx-manage-actions { width: 100%; justify-content: flex-start; }
 }
+
+/* Ordenar e filtrar */
+.sort-filter-group { display: flex; align-items: center; gap: 4px; }
+.sort-select {
+    background: var(--bg-secondary, #1a1124); color: var(--text-primary, #eee);
+    border: 1px solid var(--border-color, #333); border-radius: 6px; padding: 5px 6px; font-size: 12px; cursor: pointer;
+}
+.sort-select.filter-on { border-color: var(--accent, #bd00ff); }
+.sort-dir-btn { padding: 4px 9px !important; min-width: 30px; }
+.sortable-th { cursor: pointer; user-select: none; }
+.sortable-th:hover { color: var(--text-primary, #fff); }
+@media (max-width: 768px) {
+    .sort-filter-group { gap: 2px; }
+    .sort-select { max-width: 92px; font-size: 11px; padding: 4px; }
+}

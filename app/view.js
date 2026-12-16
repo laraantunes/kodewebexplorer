@@ -26,8 +26,74 @@ async function loadCurrentFolder() {
         return;
     }
 
-    AppState.currentFiles = res.files;
-    renderCurrentFolder();
+    AppState.rawFiles = res.files;
+    applyFolderSortFilter();
+}
+
+// --- ORDENAR E FILTRAR (lembrado por pasta) ---
+const FILE_TYPE_GROUPS = {
+    images: ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'ico', 'bmp', 'avif', 'heic'],
+    docs: ['pdf', 'doc', 'docx', 'rtf', 'odt', 'txt', 'md', 'xls', 'xlsx', 'csv', 'ods', 'ppt', 'pptx'],
+    code: ['php', 'js', 'mjs', 'ts', 'jsx', 'tsx', 'html', 'htm', 'css', 'scss', 'sql', 'py', 'json', 'xml', 'yml', 'yaml', 'sh', 'env', 'ini', 'vue', 'go', 'rb', 'java', 'c', 'cpp', 'h', 'cs'],
+    archives: ['zip', 'rar', 'tar', 'gz', '7z', 'tgz', 'bz2'],
+    media: ['mp4', 'mov', 'webm', 'avi', 'mkv', 'mp3', 'wav', 'ogg', 'flac', 'm4a']
+};
+
+function getFolderViewPrefs(path) {
+    try {
+        const all = JSON.parse(localStorage.getItem('kw_explorer_sort') || '{}');
+        return Object.assign({ key: 'name', dir: 'asc', type: 'all' }, all[path] || all['*'] || {});
+    } catch (e) {
+        return { key: 'name', dir: 'asc', type: 'all' };
+    }
+}
+
+function setFolderViewPrefs(changes) {
+    let all = {};
+    try { all = JSON.parse(localStorage.getItem('kw_explorer_sort') || '{}'); } catch (e) {}
+    const next = Object.assign(getFolderViewPrefs(AppState.currentPath), changes);
+    all[AppState.currentPath] = next;
+    // Keep the map small: the 200 most recent folders.
+    const keys = Object.keys(all);
+    if (keys.length > 200) delete all[keys[0]];
+    localStorage.setItem('kw_explorer_sort', JSON.stringify(all));
+    applyFolderSortFilter();
+}
+
+function sortFolderBy(key) {
+    const p = getFolderViewPrefs(AppState.currentPath);
+    setFolderViewPrefs({ key, dir: p.key === key && p.dir === 'asc' ? 'desc' : 'asc' });
+}
+
+function applyFolderSortFilter() {
+    const p = getFolderViewPrefs(AppState.currentPath);
+    let files = (AppState.rawFiles || []).slice();
+    if (p.type === 'folders') files = files.filter(f => f.is_dir);
+    else if (FILE_TYPE_GROUPS[p.type]) files = files.filter(f => f.is_dir || FILE_TYPE_GROUPS[p.type].includes(strToExt(f.ext)));
+    const mul = p.dir === 'desc' ? -1 : 1;
+    const byName = (a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true, sensitivity: 'base' });
+    files.sort((a, b) => {
+        if (a.is_dir !== b.is_dir) return a.is_dir ? -1 : 1; // pastas sempre primeiro
+        let r = 0;
+        if (p.key === 'size') r = (a.size || 0) - (b.size || 0);
+        else if (p.key === 'date') r = (a.timestamp || 0) - (b.timestamp || 0);
+        else if (p.key === 'type') r = strToExt(a.ext).localeCompare(strToExt(b.ext));
+        return (r || byName(a, b)) * mul;
+    });
+    AppState.currentFiles = files;
+    const sortSel = document.getElementById('sort-key-select');
+    if (sortSel) sortSel.value = p.key;
+    const dirBtn = document.getElementById('sort-dir-btn');
+    if (dirBtn) {
+        dirBtn.textContent = p.dir === 'desc' ? '↓' : '↑';
+        dirBtn.title = p.dir === 'desc' ? 'Ordem decrescente' : 'Ordem crescente';
+    }
+    const typeSel = document.getElementById('type-filter-select');
+    if (typeSel) {
+        typeSel.value = p.type;
+        typeSel.classList.toggle('filter-on', p.type !== 'all');
+    }
+    if (!AppState.isSearching) renderCurrentFolder();
 }
 
 function setViewMode(mode) {
@@ -83,9 +149,9 @@ function renderCurrentFolder(filesToRender = null) {
                     <tr>
                         <th class="list-checkbox-cell"><input type="checkbox" id="header-select-all" onclick="toggleSelectAll()"></th>
                         <th class="list-icon-cell"></th>
-                        <th>Nome</th>
-                        <th>Tamanho</th>
-                        <th>Data Modificação</th>
+                        ${sortHeader('Nome', 'name')}
+                        ${sortHeader('Tamanho', 'size')}
+                        ${sortHeader('Data Modificação', 'date')}
                         <th>Permissões</th>
                     </tr>
                 </thead>
@@ -112,6 +178,12 @@ function renderCurrentFolder(filesToRender = null) {
     }
 
     updateSelectionUI();
+}
+
+function sortHeader(label, key) {
+    const p = getFolderViewPrefs(AppState.currentPath);
+    const mark = p.key === key ? (p.dir === 'desc' ? ' ↓' : ' ↑') : '';
+    return `<th class="sortable-th" onclick="sortFolderBy('${key}')" title="Ordenar por ${label.toLowerCase()}">${label}${mark}</th>`;
 }
 
 function getFileIcon(item) {

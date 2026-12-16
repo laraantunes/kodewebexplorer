@@ -29,6 +29,24 @@
 
         <!-- Botão Info e Seletor Modo de Exibição (Grade vs Lista) -->
         <div style="display: flex; align-items: center; gap: 10px; margin-left: auto;" id="center-right-actions">
+            <div class="sort-filter-group">
+                <select id="type-filter-select" class="sort-select" onchange="setFolderViewPrefs({ type: this.value })" title="Mostrar só um tipo de arquivo">
+                    <option value="all">Todos os tipos</option>
+                    <option value="folders">Só pastas</option>
+                    <option value="images">Imagens</option>
+                    <option value="docs">Documentos</option>
+                    <option value="code">Código</option>
+                    <option value="archives">Compactados</option>
+                    <option value="media">Áudio e vídeo</option>
+                </select>
+                <select id="sort-key-select" class="sort-select" onchange="setFolderViewPrefs({ key: this.value })" title="Ordenar por (lembrado para esta pasta)">
+                    <option value="name">Nome</option>
+                    <option value="size">Tamanho</option>
+                    <option value="date">Data</option>
+                    <option value="type">Tipo</option>
+                </select>
+                <button class="btn-action sort-dir-btn" id="sort-dir-btn" onclick="setFolderViewPrefs({ dir: getFolderViewPrefs(AppState.currentPath).dir === 'asc' ? 'desc' : 'asc' })">↑</button>
+            </div>
             <button class="btn-action" id="btn-toggle-props" onclick="togglePropertiesPanel()" title="Exibir / Ocultar Painel de Propriedades no Desktop">
                 ℹ️ <span class="btn-text">Info</span>
             </button>
