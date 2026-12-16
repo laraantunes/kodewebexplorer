@@ -1,0 +1,126 @@
+<?php
+// api/trash_lib.php - Lixeira: itens excluídos vão para data/trash e podem ser restaurados por 30 dias
+
+const KWX_TRASH_DAYS = 30;
+
+function trash_dir() {
+    global $rootDir;
+    $dir = $rootDir . '/data/trash';
+    if (!is_dir($dir)) @mkdir($dir, 0755, true);
+    return $dir;
+}
+
+function trash_index_load() {
+    $file = trash_dir() . '/index.json';
+    $data = file_exists($file) ? json_decode((string)file_get_contents($file), true) : [];
+    return is_array($data) ? $data : [];
+}
+
+function trash_index_save($index) {
+    file_put_contents(trash_dir() . '/index.json', json_encode($index, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
+}
+
+function trash_size($path) {
+    if (is_file($path)) return (int)@filesize($path);
+    $total = 0;
+    try {
+        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $f) {
+            if ($f->isFile()) $total += $f->getSize();
+            if ($total > 5e10) break;
+        }
+    } catch (Exception $e) {}
+    return $total;
+}
+
+/** Moves an item into the trash. Returns its trash id, or null on failure. */
+function trash_item($abs) {
+    $id = date('YmdHis') . '_' . bin2hex(random_bytes(4));
+    $slot = trash_dir() . '/' . $id;
+    if (!@mkdir($slot, 0755, true)) return null;
+    $name = basename($abs);
+    $isDir = is_dir($abs) && !is_link($abs);
+    $size = $isDir ? trash_size($abs) : (int)@filesize($abs);
+    $dest = $slot . '/' . $name;
+    $ok = @rename($abs, $dest);
+    if (!$ok) {
+        // Outro disco (ex.: Docker): copia e apaga a origem
+        $ok = $isDir ? copy_dir($abs, $dest) : @copy($abs, $dest);
+        if ($ok) $ok = delete_dir($abs);
+        if (!$ok) {
+            delete_dir($slot);
+            return null;
+        }
+    }
+    $index = trash_index_load();
+    $index[$id] = [
+        'name' => $name,
+        'original' => get_relative_path($abs),
+        'is_dir' => $isDir,
+        'size' => $size,
+        'deleted_at' => time(),
+    ];
+    trash_index_save($index);
+    return $id;
+}
+
+function trash_valid_id($id) {
+    return is_string($id) && preg_match('/^\d{14}_[a-f0-9]{8}$/', $id);
+}
+
+/** Puts an item back where it was (with "(restaurado)" if the name is taken). */
+function trash_restore($id, &$restoredTo) {
+    $index = trash_index_load();
+    if (!trash_valid_id($id) || !isset($index[$id])) return false;
+    $entry = $index[$id];
+    $src = trash_dir() . '/' . $id . '/' . $entry['name'];
+    if (!file_exists($src)) {
+        unset($index[$id]);
+        trash_index_save($index);
+        return false;
+    }
+    $parentRel = dirname(str_replace('\\', '/', $entry['original']));
+    if ($parentRel === '.') $parentRel = '';
+    $parentAbs = get_absolute_path($parentRel);
+    if (!is_dir($parentAbs)) @mkdir($parentAbs, 0755, true);
+    $target = $parentAbs . '/' . $entry['name'];
+    if (file_exists($target)) {
+        $dot = strrpos($entry['name'], '.');
+        $base = $dot > 0 ? substr($entry['name'], 0, $dot) : $entry['name'];
+        $ext = $dot > 0 ? substr($entry['name'], $dot) : '';
+        $n = 1;
+        do {
+            $target = $parentAbs . '/' . $base . ($n === 1 ? ' (restaurado)' : " (restaurado $n)") . $ext;
+            $n++;
+        } while (file_exists($target));
+    }
+    $ok = @rename($src, $target);
+    if (!$ok) {
+        $ok = is_dir($src) ? copy_dir($src, $target) : @copy($src, $target);
+        if ($ok) delete_dir($src);
+    }
+    if (!$ok) return false;
+    @rmdir(trash_dir() . '/' . $id);
+    unset($index[$id]);
+    trash_index_save($index);
+    $restoredTo = get_relative_path($target);
+    return true;
+}
+
+function trash_purge($id) {
+    $index = trash_index_load();
+    if (!trash_valid_id($id)) return false;
+    $slot = trash_dir() . '/' . $id;
+    if (is_dir($slot) && !delete_dir($slot)) return false;
+    unset($index[$id]);
+    trash_index_save($index);
+    return true;
+}
+
+/** Items older than KWX_TRASH_DAYS are removed for good. */
+function trash_cleanup() {
+    $limit = time() - KWX_TRASH_DAYS * 86400;
+    foreach (trash_index_load() as $id => $entry) {
+        if (($entry['deleted_at'] ?? 0) < $limit) trash_purge($id);
+    }
+}

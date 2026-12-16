@@ -1,7 +1,7 @@
 <?php
 // config.php - Configurações vitais do KodeWeb Explorer
 
-$app_version = "v2.5.4-ex";
+$app_version = "v2.6.0-ex";
 
 $local = false;
 $env_file = __DIR__ . '/.env';
@@ -15,4 +15,10 @@ if (file_exists($env_file)) {
             $local = true;
         }
     }
+}
+
+// URL de um asset com ?v= pela data de modificação: o navegador só baixa de novo quando o arquivo muda
+function kwx_asset($rel) {
+    $file = __DIR__ . '/' . $rel;
+    return $rel . '?v=' . (is_file($file) ? filemtime($file) : '0');
 }

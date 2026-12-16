@@ -1,6 +1,8 @@
 <?php
 // api/files.php - Gerenciamento completo de pastas e arquivos no servidor
 require_once __DIR__ . '/base.php';
+require_once __DIR__ . '/files_helpers.php';
+require_once __DIR__ . '/trash_lib.php';
 
 try {
     switch ($action) {
@@ -85,7 +87,7 @@ try {
                         $folders[] = [
                             'name' => $f,
                             'path' => get_relative_path($full),
-                            'has_children' => count(array_filter(@scandir($full) ?: [], fn($x) => $x !== '.' && $x !== '..' && is_dir($full.'/'.$x))) > 0
+                            'has_children' => folder_has_subfolder($full)
                         ];
                     }
                 }
@@ -99,8 +101,7 @@ try {
             $name = trim($_POST['name'] ?? '');
             if (empty($name)) throw new Exception("Nome da pasta não pode ser vazio.");
             
-            $absParent = get_absolute_path($parent);
-            $target = $absParent . '/' . $name;
+            $target = get_item_path(rtrim($parent, '/') . '/' . $name);
             
             if (file_exists($target)) throw new Exception("Já existe uma pasta ou arquivo com este nome.");
             
@@ -116,8 +117,7 @@ try {
             $name = trim($_POST['name'] ?? '');
             if (empty($name)) throw new Exception("Nome do arquivo não pode ser vazio.");
             
-            $absParent = get_absolute_path($parent);
-            $target = $absParent . '/' . $name;
+            $target = get_item_path(rtrim($parent, '/') . '/' . $name);
             
             if (file_exists($target)) throw new Exception("O arquivo '$name' já existe nesta pasta.");
             
@@ -143,9 +143,8 @@ try {
         case 'save_file':
             $path = get_decoded_param('path_b64', 'path', '');
             $content = get_decoded_param('content_b64', 'content', '');
-            $absPath = get_absolute_path($path);
-            
-            if (empty($path)) throw new Exception("Caminho inválido.");
+            $absPath = get_item_path($path);
+            if (is_dir($absPath)) throw new Exception("O caminho é uma pasta.");
             
             if (@file_put_contents($absPath, $content) !== false) {
                 echo json_encode(['success' => true, 'message' => "Arquivo salvo com sucesso!"]);
@@ -172,28 +171,14 @@ try {
             }
 
             $relPath = get_decoded_param('relative_path_b64', 'relative_path', '');
-            $relPath = str_replace(['../', '..\\'], '', str_replace('\\', '/', $relPath));
-            $relPath = trim($relPath, '/');
-
-            if ($relPath !== '') {
-                $fileName = basename($relPath);
-                $dirPart = dirname($relPath);
-                $subFolder = ($dirPart && $dirPart !== '.' && $dirPart !== '/') ? '/' . trim($dirPart, '/') : '';
-            } else {
-                $fileName = basename($file['name']);
-                $subFolder = '';
-            }
-
-            if ($fileName === '' || $fileName === '.' || $fileName === '..') {
-                throw new Exception("Nome de arquivo inválido.");
-            }
-
-            $targetDir = $absParent . $subFolder;
+            $inner = trim(str_replace('\\', '/', $relPath), '/') !== '' ? $relPath : valid_item_name(basename($file['name']));
+            // Cada parte do caminho é validada: nada sai da pasta de destino
+            $targetFile = get_item_path(rtrim($parent, '/') . '/' . $inner);
+            $fileName = basename($targetFile);
+            $targetDir = dirname($targetFile);
             if (!is_dir($targetDir)) {
                 @mkdir($targetDir, 0755, true);
             }
-
-            $targetFile = $targetDir . '/' . $fileName;
 
             if (@move_uploaded_file($file['tmp_name'], $targetFile)) {
                 echo json_encode([
@@ -210,7 +195,8 @@ try {
             $newName = trim($_POST['new_name'] ?? '');
             if (empty($path) || empty($newName)) throw new Exception("Dados insuficientes para renomear.");
             
-            $absOld = get_absolute_path($path);
+            $newName = valid_item_name($newName);
+            $absOld = get_item_path($path);
             if (!file_exists($absOld)) throw new Exception("Item de origem não existe.");
             
             $parent = dirname($absOld);
@@ -231,20 +217,26 @@ try {
             
             if (empty($items)) throw new Exception("Nenhum item selecionado para excluir.");
             
-            $deleted = 0;
+            // Vai para a Lixeira (data/trash); excluir de vez só pela tela da Lixeira.
+            $trashed = [];
+            $failed = [];
             foreach ($items as $relPath) {
-                $abs = get_absolute_path($relPath);
-                if (file_exists($abs)) {
-                    if (is_dir($abs)) {
-                        // Exclusão recursiva de diretório
-                        delete_dir($abs);
-                    } else {
-                        @unlink($abs);
-                    }
-                    $deleted++;
+                try {
+                    $abs = get_item_path($relPath);
+                } catch (Exception $e) {
+                    $failed[] = $relPath;
+                    continue;
                 }
+                if (!file_exists($abs) && !is_link($abs)) continue;
+                $id = trash_item($abs);
+                if ($id) $trashed[] = $id; else $failed[] = basename($abs);
             }
-            echo json_encode(['success' => true, 'message' => "$deleted item(ns) excluído(s) com sucesso!"]);
+            if (!$trashed && $failed) {
+                throw new Exception("Não foi possível excluir: " . implode(', ', $failed));
+            }
+            $msg = count($trashed) . " item(ns) movido(s) para a Lixeira.";
+            if ($failed) $msg .= " Falharam: " . implode(', ', $failed) . ".";
+            echo json_encode(['success' => true, 'message' => $msg, 'trash_ids' => $trashed, 'failed' => $failed]);
             break;
 
         case 'copy':
@@ -257,32 +249,48 @@ try {
             if (!is_dir($absDest)) throw new Exception("A pasta de destino não foi encontrada.");
             
             $processed = 0;
+            $failed = [];
             foreach ($items as $rel) {
-                $absSrc = get_absolute_path($rel);
+                try {
+                    $absSrc = get_item_path($rel);
+                } catch (Exception $e) {
+                    $failed[] = $rel;
+                    continue;
+                }
                 if (!file_exists($absSrc)) continue;
                 
                 $itemName = basename($absSrc);
+                // Uma pasta não pode ir para dentro dela mesma (a cópia nunca terminaria)
+                if (is_dir($absSrc) && strpos(rtrim($absDest, '/') . '/', rtrim($absSrc, '/') . '/') === 0) {
+                    $failed[] = "$itemName (destino fica dentro da própria pasta)";
+                    continue;
+                }
                 $targetPath = $absDest . '/' . $itemName;
+                if ($action === 'move' && $absSrc === $targetPath) continue; // já está aí
                 
-                // Se já existir no destino, acrescenta prefixo cópia
-                if (file_exists($targetPath) && $absSrc !== $targetPath) {
-                    $targetPath = $absDest . '/copia_' . time() . '_' . $itemName;
+                // Se já existir no destino, cria "nome (cópia).ext", "nome (cópia 2).ext"...
+                if (file_exists($targetPath)) {
+                    $targetPath = unique_target($absDest, $itemName);
                 }
                 
+                $ok = false;
                 if ($action === 'move') {
-                    if (@rename($absSrc, $targetPath)) $processed++;
+                    $ok = @rename($absSrc, $targetPath);
+                } elseif (is_dir($absSrc)) {
+                    $ok = copy_dir($absSrc, $targetPath);
                 } else {
-                    if (is_dir($absSrc)) {
-                        copy_dir($absSrc, $targetPath);
-                        $processed++;
-                    } else {
-                        if (@copy($absSrc, $targetPath)) $processed++;
-                    }
+                    $ok = @copy($absSrc, $targetPath);
                 }
+                if ($ok) $processed++; else $failed[] = $itemName;
             }
             
+            if ($processed === 0 && $failed) {
+                throw new Exception("Nada foi " . ($action === 'move' ? 'movido' : 'copiado') . ": " . implode(', ', $failed));
+            }
             $lbl = $action === 'move' ? 'movido(s)' : 'copiado(s)';
-            echo json_encode(['success' => true, 'message' => "$processed item(ns) $lbl com sucesso!"]);
+            $msg = "$processed item(ns) $lbl com sucesso!";
+            if ($failed) $msg .= " Falharam: " . implode(', ', $failed) . ".";
+            echo json_encode(['success' => true, 'message' => $msg, 'failed' => $failed]);
             break;
 
         default:
@@ -303,24 +311,4 @@ function get_decoded_param($b64Key, $plainKey, $default = '') {
         return $decoded;
     }
     return $_POST[$plainKey] ?? $_GET[$plainKey] ?? $default;
-}
-
-function delete_dir($dir) {
-    if (!is_dir($dir)) return;
-    $files = @array_diff(@scandir($dir) ?: [], ['.', '..']);
-    foreach ($files as $file) {
-        $path = "$dir/$file";
-        is_dir($path) ? delete_dir($path) : @unlink($path);
-    }
-    @rmdir($dir);
-}
-
-function copy_dir($src, $dst) {
-    @mkdir($dst, 0755, true);
-    $files = @array_diff(@scandir($src) ?: [], ['.', '..']);
-    foreach ($files as $file) {
-        $srcPath = "$src/$file";
-        $dstPath = "$dst/$file";
-        is_dir($srcPath) ? copy_dir($srcPath, $dstPath) : @copy($srcPath, $dstPath);
-    }
 }

@@ -21,19 +21,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
 
-    if (empty($username) || empty($password)) {
+    // Limite contra força bruta: 5 tentativas erradas por IP a cada 15 minutos.
+    $attempts_file = __DIR__ . '/data/login_attempts.json';
+    $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+    $attempts = file_exists($attempts_file) ? (json_decode(file_get_contents($attempts_file), true) ?: []) : [];
+    $now = time();
+    foreach ($attempts as $k => $list) {
+        $attempts[$k] = array_values(array_filter((array)$list, fn($t) => $t > $now - 900));
+        if (!$attempts[$k]) unset($attempts[$k]);
+    }
+
+    if (count($attempts[$ip] ?? []) >= 5) {
+        $error = 'Muitas tentativas. Aguarde 15 minutos e tente de novo.';
+    } elseif (empty($username) || empty($password)) {
         $error = 'Por favor, preencha todos os campos.';
     } else {
         $encData = @file_get_contents($auth_file);
         $decData = KodeWebEncryption::decrypt($encData);
         if ($decData) {
             $authData = json_decode($decData, true);
-            if ($authData && $username === $authData['username'] && password_verify($password, $authData['password'])) {
+            if ($authData && hash_equals((string)$authData['username'], (string)$username) && password_verify($password, $authData['password'])) {
+                unset($attempts[$ip]);
+                @file_put_contents($attempts_file, json_encode($attempts));
+                session_regenerate_id(true); // id novo depois do login (fixação de sessão)
                 $_SESSION['logged_in'] = true;
                 $_SESSION['username'] = $authData['username'];
                 header("Location: index.php");
                 exit;
             } else {
+                $attempts[$ip][] = $now;
+                @file_put_contents($attempts_file, json_encode($attempts));
                 $error = 'Usuário ou senha incorretos.';
             }
         } else {

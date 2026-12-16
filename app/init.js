@@ -381,7 +381,7 @@ async function checkGithubUpdate() {
     }
     showToast("Verificando se há novas versões em laraantunes/kodewebexplorer...", "info", 5000);
 
-    const res = await apiGet('options', { action: 'update_app' });
+    const res = await apiPost('options', { action: 'update_app' });
     if (btn) {
         btn.disabled = false;
         btn.innerHTML = '🔍 Buscar Atualizações no GitHub';
@@ -493,10 +493,10 @@ window.createDestTreeNode = (folder) => {
     const safeId = 'dest-sub-' + folder.path.replace(/[^a-zA-Z0-9]/g, '_');
     
     li.innerHTML = `
-        <div class="tree-item dest-item" data-dest="${folder.path}" onclick="selectDestItem('${folder.path}', this, ${hasChildren})">
-            <span class="tree-toggle ${hasChildren ? 'has-child' : ''}" onclick="toggleDestTree(event, '${folder.path}')">${toggleIcon}</span>
+        <div class="tree-item dest-item" data-dest="${escapeHTML(folder.path)}" onclick="selectDestItem(${jsArg(folder.path)}, this, ${hasChildren})">
+            <span class="tree-toggle ${hasChildren ? 'has-child' : ''}" onclick="toggleDestTree(event, ${jsArg(folder.path)})">${toggleIcon}</span>
             <span class="tree-icon">📂</span>
-            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${folder.name}</span>
+            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHTML(folder.name)}</span>
         </div>
         <ul class="tree-list" id="${safeId}" style="display: none;"></ul>
     `;

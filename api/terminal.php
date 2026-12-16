@@ -2,6 +2,38 @@
 // api/terminal.php - Execução de comandos do Terminal Web
 require_once __DIR__ . '/base.php';
 
+/** Roda o comando com limite de tempo; a saída vai para um arquivo temporário (no Windows ler o pipe trava). */
+function run_with_timeout($cmd, $timeout, &$timedOut) {
+    $timedOut = false;
+    $outFile = tempnam(sys_get_temp_dir(), 'kwterm');
+    $null = strtoupper(substr(PHP_OS, 0, 3)) === 'WIN' ? 'NUL' : '/dev/null';
+    $proc = @proc_open($cmd, [0 => ['file', $null, 'r'], 1 => ['file', $outFile, 'w'], 2 => ['redirect', 1]], $pipes);
+    if (!is_resource($proc)) {
+        @unlink($outFile);
+        return @shell_exec($cmd) ?? '';
+    }
+    $start = microtime(true);
+    while (true) {
+        $status = proc_get_status($proc);
+        if (!$status['running']) break;
+        if (microtime(true) - $start > $timeout) {
+            $timedOut = true;
+            if ($null === 'NUL') {
+                @exec('taskkill /F /T /PID ' . (int)$status['pid'] . ' 2>NUL');
+            } else {
+                @proc_terminate($proc, 9);
+            }
+            break;
+        }
+        usleep(50000);
+    }
+    @proc_close($proc);
+    $out = (string)@file_get_contents($outFile);
+    @unlink($outFile);
+    return $out;
+}
+
+
 try {
     switch ($action) {
         case 'terminal_cmd':
@@ -19,8 +51,12 @@ try {
             if (!isset($_SESSION['terminal_cwd'][$terminal_id]) || $reset_cwd) {
                 // If an initial path was requested from the UI, validate and use it
                 if (!empty($initial_path) && $initial_path !== '/') {
-                    $target_path = WORKSPACE_ROOT . DIRECTORY_SEPARATOR . ltrim(str_replace('/', DIRECTORY_SEPARATOR, $initial_path), DIRECTORY_SEPARATOR);
-                    if (is_dir($target_path)) {
+                    try {
+                        $target_path = get_absolute_path($initial_path);
+                    } catch (KwxPathException $e) {
+                        $target_path = '';
+                    }
+                    if ($target_path !== '' && is_dir($target_path)) {
                         $_SESSION['terminal_cwd'][$terminal_id] = realpath($target_path);
                     } else {
                         $_SESSION['terminal_cwd'][$terminal_id] = WORKSPACE_ROOT;
@@ -54,15 +90,21 @@ try {
             $is_win = strtoupper(substr(PHP_OS, 0, 3)) === 'WIN';
             if ($is_win) {
                 // Windows cmd.exe chaining
-                $full_cmd = "cd /d " . escapeshellarg($current_cwd) . " & " . $cmd . " 2>&1 & echo " . $delimiter . " & cd";
+                $full_cmd = "cd /d " . escapeshellarg($current_cwd) . " & " . $cmd . " & echo " . $delimiter . " & cd";
             } else {
                 // Unix sh chaining
                 $full_cmd = "cd " . escapeshellarg($current_cwd) . " && eval " . escapeshellarg($cmd) . " 2>&1; echo " . escapeshellarg($delimiter) . "; pwd";
             }
             
-            $output = @shell_exec($full_cmd);
-            if ($output === null) {
-                $output = '';
+            // A sessão travaria as outras requisições enquanto o comando roda
+            session_write_close();
+            $timeout = 120;
+            $output = run_with_timeout($full_cmd, $timeout, $timedOut);
+            if (session_status() === PHP_SESSION_NONE) {
+                @session_start();
+            }
+            if ($timedOut) {
+                $output .= "\n[KodeWeb] Comando interrompido depois de {$timeout}s.";
             }
             $clean_output = $output;
             $new_cwd = $current_cwd;
@@ -81,7 +123,8 @@ try {
             
             // Convert potentially non-UTF-8 output from Windows CMD to UTF-8
             if (!mb_check_encoding($clean_output, 'UTF-8')) {
-                $clean_output = mb_convert_encoding($clean_output, 'UTF-8', 'ISO-8859-1, CP850, auto');
+                // Programas de console do Windows escrevem na página OEM (CP850 em pt-BR)
+                $clean_output = mb_convert_encoding($clean_output, 'UTF-8', $is_win ? 'CP850' : 'ISO-8859-1');
             }
             
             // Generate autocomplete list

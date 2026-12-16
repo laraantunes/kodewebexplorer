@@ -22,7 +22,7 @@ async function loadCurrentFolder() {
     }
 
     if (!res.success || !res.files) {
-        container.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; padding: 50px; color: var(--accent-danger);">⚠️ ${res.error || 'Falha ao ler diretório.'}</div>`;
+        container.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; padding: 50px; color: var(--accent-danger);">⚠️ ${escapeHTML(res.error || 'Falha ao ler diretório.')}</div>`;
         return;
     }
 
@@ -65,12 +65,12 @@ function renderCurrentFolder(filesToRender = null) {
             const thumbUrl = (isImage(item.ext) && !item.is_dir && item.size < 5000000) ? `api/serve.php?path=${encodeURIComponent(item.path)}` : '';
 
             html += `
-                <div class="grid-item ${isSel ? 'selected' : ''}" draggable="true" ondragstart="handleItemDragStart(event, '${item.path}')" ondragover="handleItemDragOver(event, ${item.is_dir}, this)" ondragleave="handleItemDragLeave(event, this)" ondrop="handleItemDrop(event, '${item.path}', ${item.is_dir}, this)" data-path="${item.path}" data-index="${idx}" onclick="handleItemClick(event, '${item.path}', ${idx}, ${item.is_dir})" oncontextmenu="showContextMenu(event, '${item.path}', ${idx})">
-                    <input type="checkbox" class="grid-item-checkbox" ${isSel ? 'checked' : ''} onclick="event.stopPropagation(); toggleSelectCheckbox('${item.path}', ${idx});">
-                    ${thumbUrl ? `<img src="${thumbUrl}" class="grid-item-thumb" alt="${item.name}">` : `<div class="grid-item-icon">${icon}</div>`}
-                    <div class="grid-item-name" title="${item.name}">${item.name}</div>
+                <div class="grid-item ${isSel ? 'selected' : ''}" draggable="true" ondragstart="handleItemDragStart(event, ${jsArg(item.path)})" ondragover="handleItemDragOver(event, ${item.is_dir}, this)" ondragleave="handleItemDragLeave(event, this)" ondrop="handleItemDrop(event, ${jsArg(item.path)}, ${item.is_dir}, this)" data-path="${escapeHTML(item.path)}" data-index="${idx}" onclick="handleItemClick(event, ${jsArg(item.path)}, ${idx}, ${item.is_dir})" oncontextmenu="showContextMenu(event, ${jsArg(item.path)}, ${idx})">
+                    <input type="checkbox" class="grid-item-checkbox" ${isSel ? 'checked' : ''} onclick="event.stopPropagation(); toggleSelectCheckbox(${jsArg(item.path)}, ${idx});">
+                    ${thumbUrl ? `<img src="${thumbUrl}" class="grid-item-thumb" alt="${escapeHTML(item.name)}">` : `<div class="grid-item-icon">${icon}</div>`}
+                    <div class="grid-item-name" title="${escapeHTML(item.name)}">${escapeHTML(item.name)}</div>
                     <div class="grid-item-size">${item.is_dir ? 'Pasta' : item.size_formatted}</div>
-                    ${item.parent_path !== undefined && item.parent_path !== '' ? `<div style="font-size: 10px; color: var(--accent); max-width:100%; overflow:hidden; text-overflow:ellipsis;">📂 ${item.parent_path}</div>` : ''}
+                    ${item.parent_path !== undefined && item.parent_path !== '' ? `<div style="font-size: 10px; color: var(--accent); max-width:100%; overflow:hidden; text-overflow:ellipsis;">📂 ${escapeHTML(item.parent_path)}</div>` : ''}
                 </div>
             `;
         });
@@ -95,12 +95,12 @@ function renderCurrentFolder(filesToRender = null) {
             const isSel = AppState.selectedItems.includes(item.path);
             const icon = getFileIcon(item);
             html += `
-                <tr class="list-row ${isSel ? 'selected' : ''}" draggable="true" ondragstart="handleItemDragStart(event, '${item.path}')" ondragover="handleItemDragOver(event, ${item.is_dir}, this)" ondragleave="handleItemDragLeave(event, this)" ondrop="handleItemDrop(event, '${item.path}', ${item.is_dir}, this)" data-path="${item.path}" data-index="${idx}" onclick="handleItemClick(event, '${item.path}', ${idx}, ${item.is_dir})" oncontextmenu="showContextMenu(event, '${item.path}', ${idx})">
-                    <td class="list-checkbox-cell" onclick="event.stopPropagation(); toggleSelectCheckbox('${item.path}', ${idx});">
+                <tr class="list-row ${isSel ? 'selected' : ''}" draggable="true" ondragstart="handleItemDragStart(event, ${jsArg(item.path)})" ondragover="handleItemDragOver(event, ${item.is_dir}, this)" ondragleave="handleItemDragLeave(event, this)" ondrop="handleItemDrop(event, ${jsArg(item.path)}, ${item.is_dir}, this)" data-path="${escapeHTML(item.path)}" data-index="${idx}" onclick="handleItemClick(event, ${jsArg(item.path)}, ${idx}, ${item.is_dir})" oncontextmenu="showContextMenu(event, ${jsArg(item.path)}, ${idx})">
+                    <td class="list-checkbox-cell" onclick="event.stopPropagation(); toggleSelectCheckbox(${jsArg(item.path)}, ${idx});">
                         <input type="checkbox" ${isSel ? 'checked' : ''}>
                     </td>
                     <td class="list-icon-cell">${icon}</td>
-                    <td class="list-name-cell">${item.name} ${item.parent_path ? `<span style="color:var(--accent); font-size:11px; margin-left:8px;">(${item.parent_path})</span>` : ''}</td>
+                    <td class="list-name-cell">${escapeHTML(item.name)} ${item.parent_path ? `<span style="color:var(--accent); font-size:11px; margin-left:8px;">(${escapeHTML(item.parent_path)})</span>` : ''}</td>
                     <td>${item.is_dir ? 'Pasta' : item.size_formatted}</td>
                     <td style="color: var(--text-muted);">${item.modified}</td>
                     <td style="font-family: var(--font-mono); font-size: 12px; color: var(--accent-success);">${item.perms || '-'}</td>
@@ -419,36 +419,33 @@ async function handleAction(actionType) {
             const cleanBaseLink = baseUrlLink.endsWith('/') ? baseUrlLink : baseUrlLink + '/';
             const appUrl = cleanBaseLink + "index.php?dir=" + encodeURIComponent(firstPath);
 
-            const wantsPublic = await AppDialog.confirm("Qual tipo de link deseja gerar?\n\n- Público: Para compartilhar externamente.\n- App: Link direto no explorador para acesso rápido.", "Gerar Link", "Público", "App");
+            const wantsPublic = await AppDialog.confirm("Qual tipo de link deseja gerar?\n\n- Público: para compartilhar com outras pessoas (com validade, senha e permissão de download).\n- App: link direto no explorador, só para quem tem acesso.", "Gerar Link", "Público", "App");
 
             // Se fechou no X, quer cancelar
             if (wantsPublic === null) return;
 
-            let finalUrl = appUrl;
             if (wantsPublic) {
-                showToast("Gerando link seguro...", "info");
-                const hash = await getShareHash(firstPath);
-                if (hash) {
-                    finalUrl = cleanBaseLink + "public.php?code=" + hash;
-                } else {
-                    showToast("Erro ao gerar link público seguro.", "error");
-                    return;
-                }
+                openSharesModal({ path: firstPath, name: basename(firstPath) || 'Raiz', isDir: !!(firstItem && firstItem.is_dir) });
+                return;
             }
 
             if (typeof copyTextToClipboard === 'function') {
-                copyTextToClipboard(finalUrl, "Link gerado e copiado para a área de transferência!");
+                copyTextToClipboard(appUrl, "Link gerado e copiado para a área de transferência!");
             }
             break;
 
         case 'delete':
-            if (!(await AppDialog.confirm(`⚠️ Excluir permanentemente ${count} item(ns)?\nEsta ação é irreversível!`, "Excluir Item", "Excluir", "Cancelar"))) return;
+            if (!(await AppDialog.confirm(`Mover ${count} item(ns) para a Lixeira?\nÉ possível restaurar pela Lixeira por 30 dias.`, "Excluir Item", "Mover para a Lixeira", "Cancelar"))) return;
             const resDel = await apiPost('files', { action: 'delete', items: targetPaths });
             if (resDel.success) {
-                showToast(resDel.message, "success");
+                const trashIds = resDel.trash_ids || [];
+                showToast(resDel.message, resDel.failed && resDel.failed.length ? "warning" : "success", 7000,
+                    trashIds.length ? { label: 'Desfazer', onClick: () => restoreFromTrash(trashIds) } : null);
                 AppState.selectedItems = [];
                 loadCurrentFolder();
                 if (typeof updateDetailsPanel === 'function') updateDetailsPanel();
+            } else {
+                showToast(resDel.error || 'Não foi possível excluir.', "error");
             }
             break;
 
@@ -588,7 +585,7 @@ function createUploadItemUI(id, name) {
     div.className = 'upload-item';
     div.id = `up-item-${id}`;
     div.innerHTML = `
-        <div class="upload-item-name" title="${name}">${name}</div>
+        <div class="upload-item-name" title="${escapeHTML(name)}">${escapeHTML(name)}</div>
         <div class="upload-status uploading" id="up-status-${id}">0%</div>
     `;
     body.prepend(div);

@@ -1,57 +1,116 @@
 <?php
 // public.php - Página pública para visualização e download de arquivos compartilhados
 require_once('config.php');
+require_once('shares_lib.php');
 
 $workspace_path = dirname(__DIR__);
 if (isset($env['WORKSPACE_PATH']) && trim($env['WORKSPACE_PATH']) !== '') {
     $workspace_path = trim($env['WORKSPACE_PATH']);
 }
 $resolved_ws = realpath($workspace_path) ?: $workspace_path;
-$workspace_root = str_replace('\\', '/', $resolved_ws);
+$workspace_root = rtrim(str_replace('\\', '/', $resolved_ws), '/');
 
-$code = $_GET['code'] ?? '';
-if (empty($code)) {
-    die("Link inválido ou expirado (Código ausente).");
+function public_fail($msg, $code = 404) {
+    http_response_code($code);
+    header('Content-Type: text/html; charset=utf-8');
+    die('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:sans-serif;background:#0b0114;color:#f0f0f0;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><p>' . htmlspecialchars($msg) . '</p></body>');
 }
 
-$shares_file = 'data/shares.json';
-$shares = [];
-if (file_exists($shares_file)) {
-    $shares = json_decode(file_get_contents($shares_file), true) ?: [];
+$code = (string)($_GET['code'] ?? '');
+if ($code === '') {
+    public_fail("Link inválido ou expirado (código ausente).");
 }
 
+$shares = shares_load();
 if (!isset($shares[$code])) {
-    die("Link inválido ou expirado.");
+    public_fail("Link inválido ou expirado.");
+}
+$share = $shares[$code];
+if (share_expired($share)) {
+    public_fail("Este link expirou. Peça um novo a quem compartilhou.", 410);
 }
 
-$dir = $shares[$code];
-$sub = $_GET['sub'] ?? '';
-$sub = str_replace(['../', '..\\'], '', $sub);
-$sub = trim($sub, '/\\');
-
-$full_rel = $dir . ($dir === '' || $sub === '' ? '' : '/') . $sub;
-$full_rel = trim($full_rel, '/');
-
-$targetPath = $workspace_root . ($full_rel === '' ? '' : '/' . $full_rel);
-if (!file_exists($targetPath)) {
-    die("O arquivo ou pasta não foi encontrado.");
+// Link com senha: libera por um cookie assinado depois da senha certa
+if (!empty($share['password'])) {
+    $cookieName = 'kwx_share_' . substr(hash('sha256', $code), 0, 16);
+    $unlocked = hash_equals(share_unlock_cookie_value($code, $share), (string)($_COOKIE[$cookieName] ?? ''));
+    $pwError = '';
+    if (!$unlocked && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['share_password'])) {
+        usleep(300000); // atrasa tentativas em série
+        if (password_verify((string)$_POST['share_password'], $share['password'])) {
+            setcookie($cookieName, share_unlock_cookie_value($code, $share), [
+                'expires' => time() + 86400, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax',
+                'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+            ]);
+            header('Location: public.php?code=' . urlencode($code));
+            exit;
+        }
+        $pwError = 'Senha incorreta.';
+    }
+    if (!$unlocked) {
+        header('Content-Type: text/html; charset=utf-8');
+        ?><!doctype html><html lang="pt-br"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Link protegido</title></head>
+        <body style="font-family:sans-serif;background:#0b0114;color:#f0f0f0;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0">
+        <form method="post" style="background:#140523;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:28px;width:min(360px,90vw);display:flex;flex-direction:column;gap:12px">
+            <h1 style="margin:0;font-size:20px">Link protegido</h1>
+            <label for="share_password" style="font-size:14px;color:#c9c3dd">Digite a senha que recebeu junto com o link.</label>
+            <input id="share_password" name="share_password" type="password" required autofocus style="padding:10px;border-radius:6px;border:1px solid rgba(255,255,255,.2);background:#0b0114;color:#fff;font-size:15px">
+            <?php if ($pwError): ?><div style="color:#fda29b;font-size:14px"><?= htmlspecialchars($pwError) ?></div><?php endif; ?>
+            <button type="submit" style="padding:11px;border:0;border-radius:8px;background:#bd00ff;color:#fff;font-size:15px;font-weight:600;cursor:pointer">Abrir</button>
+        </form></body></html><?php
+        exit;
+    }
 }
 
-// Security: Check if resolved path is inside workspace
-$realTarget = realpath($targetPath);
-if ($realTarget && strpos(str_replace('\\', '/', $realTarget), $workspace_root) !== 0) {
-    die("Acesso negado.");
+// Resolve o item compartilhado e a subpasta pedida. Qualquer ".." é recusado e o resultado
+// precisa ficar DENTRO do item compartilhado (não só dentro do workspace).
+$segments = [];
+foreach (preg_split('#[\\\\/]+#', (string)($_GET['sub'] ?? '')) as $seg) {
+    if ($seg === '' || $seg === '.') continue;
+    if ($seg === '..' || preg_match('/^[.\s]+$/', $seg) || strpos($seg, "\0") !== false) {
+        public_fail("Acesso negado.", 403);
+    }
+    $segments[] = $seg;
 }
-$targetPath = str_replace('\\', '/', $realTarget ?: $targetPath);
+$sub = implode('/', $segments);
+$dir = trim(str_replace('\\', '/', $share['path']), '/');
+
+$shareRoot = realpath($workspace_root . ($dir === '' ? '' : '/' . $dir));
+if ($shareRoot === false) {
+    public_fail("O arquivo ou pasta compartilhado não existe mais.");
+}
+$shareRoot = rtrim(str_replace('\\', '/', $shareRoot), '/');
+$realTarget = realpath($shareRoot . ($sub === '' ? '' : '/' . $sub));
+if ($realTarget === false) {
+    public_fail("O arquivo ou pasta não foi encontrado.");
+}
+$targetPath = rtrim(str_replace('\\', '/', $realTarget), '/');
+if ($targetPath !== $shareRoot && strpos($targetPath . '/', $shareRoot . '/') !== 0) {
+    public_fail("Acesso negado.", 403);
+}
+$full_rel = trim($dir . ($dir === '' || $sub === '' ? '' : '/') . $sub, '/');
+
+// Conta um acesso por visita à página (não por arquivo servido)
+if (!isset($_GET['serve']) && !isset($_GET['read_file']) && !isset($_GET['download'])) {
+    $all = shares_load();
+    if (isset($all[$code])) {
+        $all[$code]['hits']++;
+        shares_save($all);
+    }
+}
 
 $isDir = is_dir($targetPath);
 
 // Handle direct download of a single file or a folder as ZIP
 if (isset($_GET['download'])) {
+    if (!$share['allow_download'] || ($isDir && !$share['allow_zip'])) {
+        public_fail("Quem compartilhou não liberou o download.", 403);
+    }
     if (!$isDir) {
         $mime = mime_content_type($targetPath) ?: 'application/octet-stream';
         header('Content-Type: ' . $mime);
-        header('Content-Disposition: attachment; filename="' . basename($targetPath) . '"');
+        header('Content-Disposition: attachment; filename="' . str_replace(['"', "\r", "\n"], '', basename($targetPath)) . '"; filename*=UTF-8\'\'' . rawurlencode(basename($targetPath)));
+        header('X-Content-Type-Options: nosniff');
         header('Content-Length: ' . filesize($targetPath));
         readfile($targetPath);
         exit;
@@ -75,6 +134,7 @@ if (isset($_GET['download'])) {
                     if ($file === '.' || $file === '..') continue;
                     $full = "$absFolder/$file";
                     $zipRel = "$zipFolder/$file";
+                    if (is_link($full)) continue;
                     if (is_dir($full)) {
                         add_folder_to_zip_public($zip, $full, $zipRel);
                     } else {
@@ -107,6 +167,11 @@ if (isset($_GET['serve']) && !$isDir) {
     }
     header('Content-Type: ' . $mime);
     header('Content-Length: ' . filesize($targetPath));
+    header('X-Content-Type-Options: nosniff');
+    // SVG/HTML compartilhados não podem rodar script na origem do Explorer
+    if (in_array(strtolower(pathinfo($targetPath, PATHINFO_EXTENSION)), ['svg', 'html', 'htm', 'xhtml', 'xml'], true)) {
+        header("Content-Security-Policy: sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'");
+    }
     readfile($targetPath);
     exit;
 }
@@ -155,13 +220,14 @@ function format_size($bytes) {
     <title>Compartilhamento - KodeWeb Explorer</title>
     <link rel="icon" type="image/svg+xml" href="logo.svg">
     <link rel="apple-touch-icon" href="logo.svg">
-    <link rel="stylesheet" href="style.css?v=<?= time() ?>">
+    <link rel="stylesheet" href="<?= kwx_asset('style.css') ?>">
     <!-- CDNs: Ace Editor, SheetJS, Mammoth.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.7/ace.js" referrerpolicy="no-referrer"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" referrerpolicy="no-referrer"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js" referrerpolicy="no-referrer"></script>
     <script>
         const PUBLIC_SHARE_CODE = <?= json_encode($code) ?>;
+        const PUBLIC_ALLOW_DOWNLOAD = <?= $share['allow_download'] ? 'true' : 'false' ?>;
         const APP_VERSION = "public-mode";
         function basename(str) { return str.split('/').pop(); }
         function strToExt(ext) { return (ext || '').toString().toLowerCase(); }
@@ -262,6 +328,9 @@ function format_size($bytes) {
             border-radius: 4px;
         }
     </style>
+<?php if (!$share['allow_download']): ?>
+    <style>[onclick^="downloadCurrentViewerFile"] { display: none !important; }</style>
+    <?php endif; ?>
 </head>
 <body>
     <div class="header">
@@ -275,8 +344,10 @@ function format_size($bytes) {
                 <div style="font-size: 64px; margin-bottom: 10px;">📄</div>
                 <div style="margin-bottom: 25px; font-size: 18px; font-weight: 500;"><?= htmlspecialchars(basename($targetPath)) ?></div>
                 <div class="btn-wrapper" style="justify-content: center; margin-top: 15px; flex-wrap: wrap;">
-                    <button onclick="openFileViewer('<?= addslashes($sub) ?>', '<?= addslashes(basename($targetPath)) ?>')" class="btn-download" style="padding: 12px 24px; font-size: 16px; background:transparent; color:var(--text-primary); border-color:var(--border-color); cursor:pointer;">Visualizar</button>
+                    <button onclick="openFileViewer(<?= htmlspecialchars(json_encode($sub), ENT_QUOTES) ?>, <?= htmlspecialchars(json_encode(basename($targetPath)), ENT_QUOTES) ?>)" class="btn-download" style="padding: 12px 24px; font-size: 16px; background:transparent; color:var(--text-primary); border-color:var(--border-color); cursor:pointer;">Visualizar</button>
+                    <?php if ($share['allow_download']): ?>
                     <a href="public.php?code=<?= urlencode($code) ?>&sub=<?= urlencode($sub) ?>&download=1" class="btn-download" style="padding: 12px 24px; font-size: 16px;">Baixar Arquivo (<?= format_size(filesize($targetPath)) ?>)</a>
+                    <?php endif; ?>
                 </div>
             </div>
         <?php elseif (empty($files)): ?>
@@ -305,15 +376,19 @@ function format_size($bytes) {
                             <span class="file-icon">📂</span>
                             <span class="file-name"><?= htmlspecialchars($f['name']) ?></span>
                         </a>
+                        <?php if ($share['allow_download'] && $share['allow_zip']): ?>
                         <a href="public.php?code=<?= urlencode($code) ?>&sub=<?= urlencode($f['sub_path']) ?>&download=1" class="btn-download" style="border-color: var(--text-muted); color: var(--text-primary); background: transparent;">Baixar ZIP</a>
+                        <?php endif; ?>
                     <?php else: ?>
-                        <a href="javascript:void(0)" onclick="openFileViewer('<?= addslashes($f['sub_path']) ?>', '<?= addslashes($f['name']) ?>')" style="display: flex; align-items: center; gap: 12px; flex: 1; text-decoration: none; color: inherit;">
+                        <a href="javascript:void(0)" onclick="openFileViewer(<?= htmlspecialchars(json_encode($f['sub_path']), ENT_QUOTES) ?>, <?= htmlspecialchars(json_encode($f['name']), ENT_QUOTES) ?>)" style="display: flex; align-items: center; gap: 12px; flex: 1; text-decoration: none; color: inherit;">
                             <span class="file-icon">📄</span>
                             <span class="file-name"><?= htmlspecialchars($f['name']) ?></span>
                         </a>
                         <div class="btn-wrapper">
-                            <button onclick="openFileViewer('<?= addslashes($f['sub_path']) ?>', '<?= addslashes($f['name']) ?>')" class="btn-download" style="background:transparent; color:var(--text-primary); border-color:var(--border-color); cursor:pointer;">Visualizar</button>
+                            <button onclick="openFileViewer(<?= htmlspecialchars(json_encode($f['sub_path']), ENT_QUOTES) ?>, <?= htmlspecialchars(json_encode($f['name']), ENT_QUOTES) ?>)" class="btn-download" style="background:transparent; color:var(--text-primary); border-color:var(--border-color); cursor:pointer;">Visualizar</button>
+                            <?php if ($share['allow_download']): ?>
                             <a href="public.php?code=<?= urlencode($code) ?>&sub=<?= urlencode($f['sub_path']) ?>&download=1" class="btn-download">Baixar (<?= format_size($f['size']) ?>)</a>
+                            <?php endif; ?>
                         </div>
                     <?php endif; ?>
                 </li>
@@ -326,8 +401,8 @@ function format_size($bytes) {
     <div id="toast-container" style="position: fixed; bottom: 70px; right: 20px; z-index: 10000; display: flex; flex-direction: column; gap: 10px; pointer-events: none;"></div>
     <?php require 'templates/modals.php'; ?>
     
-    <script src="app/state.js"></script>
-    <script src="app/viewer.js"></script>
+    <script src="<?= kwx_asset('app/state.js') ?>"></script>
+    <script src="<?= kwx_asset('app/viewer.js') ?>"></script>
     
     <script>
         document.addEventListener('DOMContentLoaded', () => {

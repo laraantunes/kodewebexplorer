@@ -1,5 +1,43 @@
 // app/api.js - Adaptador de Requisições REST/JSON do KodeWeb Explorer
 
+// Token CSRF da sessão: todo POST para o próprio app leva o cabeçalho X-CSRF-Token.
+function getCsrfToken() {
+    const m = document.querySelector('meta[name="csrf-token"]');
+    return m ? m.content : '';
+}
+function isSameOrigin(url) {
+    try { return new URL(url, window.location.href).origin === window.location.origin; } catch (e) { return false; }
+}
+(function () {
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = function (input, init = {}) {
+        const method = ((init && init.method) || (input instanceof Request ? input.method : 'GET')).toUpperCase();
+        const url = input instanceof Request ? input.url : String(input);
+        if (method !== 'GET' && method !== 'HEAD' && isSameOrigin(url)) {
+            const headers = new Headers((init && init.headers) || (input instanceof Request ? input.headers : undefined));
+            if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', getCsrfToken());
+            init = Object.assign({}, init, { headers });
+        }
+        return nativeFetch(input, init).then(res => {
+            if (res.status === 403 && method !== 'GET' && isSameOrigin(url) && typeof showToast === 'function') {
+                showToast('Sessão expirada ou requisição recusada. Recarregue a página.', 'error');
+            }
+            return res;
+        });
+    };
+    const nativeOpen = XMLHttpRequest.prototype.open;
+    const nativeSend = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function (method, url) {
+        this._kwxCsrf = String(method).toUpperCase() !== 'GET' && isSameOrigin(url);
+        return nativeOpen.apply(this, arguments);
+    };
+    XMLHttpRequest.prototype.send = function () {
+        if (this._kwxCsrf) this.setRequestHeader('X-CSRF-Token', getCsrfToken());
+        return nativeSend.apply(this, arguments);
+    };
+})();
+
+
 function utf8ToBase64(str) {
     const bytes = new TextEncoder().encode(str || '');
     let binary = '';

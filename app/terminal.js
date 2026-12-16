@@ -63,7 +63,7 @@ function initTerminal() {
 function runTerminalCommand(cmd, resetCwd = false, initialPath = null) {
     const outputArea = document.getElementById('terminal-output-area');
     if (cmd !== '') {
-        outputArea.innerHTML += `\n<span style="color:var(--accent);">➔</span> ${cmd}\n`;
+        outputArea.innerHTML += `\n<span style="color:var(--accent);">➔</span> ${escapeHTML(cmd)}\n`;
     }
 
     let formData = new FormData();
@@ -85,7 +85,7 @@ function runTerminalCommand(cmd, resetCwd = false, initialPath = null) {
         if (data.success) {
             if (cmd !== '') {
                 // Remove HTML injection vectors
-                const sanitizedOutput = data.output.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                const sanitizedOutput = escapeHTML(data.output);
                 outputArea.innerHTML += sanitizedOutput + '\n';
             }
             terminalCwd = data.cwd;
@@ -99,7 +99,7 @@ function runTerminalCommand(cmd, resetCwd = false, initialPath = null) {
             // Scroll to bottom
             outputArea.scrollTop = outputArea.scrollHeight;
         } else {
-            outputArea.innerHTML += `<span style="color:red;">Error: ${data.message}</span>\n`;
+            outputArea.innerHTML += `<span style="color:red;">Error: ${escapeHTML(data.message)}</span>\n`;
         }
     }).catch(err => {
         outputArea.innerHTML += `<span style="color:red;">Error: Falha na comunicação com api/terminal.php</span>\n`;

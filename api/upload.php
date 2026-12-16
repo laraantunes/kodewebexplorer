@@ -37,26 +37,20 @@ try {
     
     for ($i = 0; $i < $count; $i++) {
         if ($files['error'][$i] === UPLOAD_ERR_OK) {
-            $fileName = basename($files['name'][$i]);
             $tmpPath = $files['tmp_name'][$i];
-            
-            // Se houver caminho relativo de subpasta (ex: via webkitdirectory ou drag drop de pasta)
-            $subFolder = '';
-            if (!empty($paths[$i])) {
-                $rel = str_replace('\\', '/', $paths[$i]);
-                // Remove o nome do arquivo no final para obter a pasta relativa
-                $dirPart = dirname($rel);
-                if ($dirPart && $dirPart !== '.' && $dirPart !== '/') {
-                    $subFolder = '/' . trim($dirPart, '/');
-                }
+            try {
+                // Caminho relativo da pasta enviada (webkitdirectory / arrastar pasta): cada parte é validada
+                $rel = !empty($paths[$i]) ? str_replace('\\', '/', $paths[$i]) : valid_item_name(basename($files['name'][$i]));
+                $targetFile = get_item_path(rtrim($parent, '/') . '/' . $rel);
+            } catch (Exception $e) {
+                $errors[] = $e->getMessage() . " ({$files['name'][$i]})";
+                continue;
             }
-            
-            $targetDir = $absParent . $subFolder;
+            $fileName = basename($targetFile);
+            $targetDir = dirname($targetFile);
             if (!is_dir($targetDir)) {
                 @mkdir($targetDir, 0755, true);
             }
-            
-            $targetFile = $targetDir . '/' . $fileName;
             
             // Evitar sobrescrever acidentalmente se configurado, ou substituir limpo
             if (@move_uploaded_file($tmpPath, $targetFile)) {

@@ -18,6 +18,9 @@ session_save_path($session_path);
 
 $lifetime = 2592000; // 30 dias de permanência
 ini_set('session.gc_maxlifetime', $lifetime);
+ini_set('session.use_strict_mode', '1');
+// Cookie próprio: outros apps no mesmo host (IDE, Lite) não podem compartilhar o mesmo nome
+session_name('KWEXPLORERSESSID');
 
 require_once __DIR__ . '/config.php';
 $is_localhost = (isset($local) && $local) || in_array($_SERVER['HTTP_HOST'] ?? '', ['localhost', '127.0.0.1', '::1']) || in_array($_SERVER['SERVER_NAME'] ?? '', ['localhost', '127.0.0.1', '::1']);
@@ -46,4 +49,19 @@ if ($is_localhost || !$is_secure) {
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
+}
+
+// Token CSRF por sessão: o front-end envia no header X-CSRF-Token em todo POST.
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
+function kwx_csrf_token() {
+    return $_SESSION['csrf_token'] ?? '';
+}
+
+function kwx_csrf_valid() {
+    $sent = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_POST['_csrf'] ?? '');
+    $expected = $_SESSION['csrf_token'] ?? '';
+    return is_string($sent) && $expected !== '' && hash_equals($expected, $sent);
 }

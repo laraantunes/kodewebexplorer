@@ -22,14 +22,16 @@ try {
             break;
 
         case 'save_settings':
-            $new_path = trim($_POST['workspace_path'] ?? '');
+            // Aspas e quebras de linha quebrariam o .env (ou injetariam outras chaves nele)
+            $raw_path = str_replace('\\', '/', trim(str_replace(['"', "\r", "\n"], '', $_POST['workspace_path'] ?? '')));
+            $new_path = $raw_path === '' ? '' : (rtrim($raw_path, '/') ?: '/');
             $is_local = isset($_POST['is_local']) && $_POST['is_local'] == '1' ? '1' : '0';
             
             if (empty($new_path)) throw new Exception("O caminho raiz da hospedagem não pode estar em branco.");
             if (!is_dir($new_path)) throw new Exception("A diretoria '$new_path' não existe no servidor.");
             
             $env_content = "LOCAL_ENV=" . $is_local . "\n";
-            $env_content .= "WORKSPACE_PATH=\"" . str_replace('\\', '/', $new_path) . "\"\n";
+            $env_content .= "WORKSPACE_PATH=\"" . $new_path . "\"\n";
             if (@file_put_contents($rootDir . '/.env', $env_content) !== false) {
                 echo json_encode(['success' => true, 'message' => "Ambiente e Workspace atualizados com sucesso!"]);
             } else {
@@ -50,6 +52,7 @@ try {
             
             $auth_file = $rootDir . '/data/auth.enc';
             if (@file_put_contents($auth_file, $encrypted) !== false) {
+                session_regenerate_id(true);
                 $_SESSION['username'] = $username;
                 echo json_encode(['success' => true, 'message' => "Credenciais e senha criptografada atualizadas com sucesso!"]);
             } else {
@@ -89,11 +92,8 @@ try {
             }
             
             if (empty($zipUrl)) {
-                // Tenta o arquivo zipball (código fonte do release) caso não tenha asset manual
-                $zipUrl = $releaseData['zipball_url'] ?? '';
-            }
-            if (empty($zipUrl)) {
-                throw new Exception("Nenhum arquivo .zip disponível nesta release do GitHub.");
+                // O zipball do GitHub tem uma pasta raiz extra e não serve para extrair por cima do app
+                throw new Exception("Esta release não tem o .zip do app anexado; nada foi alterado.");
             }
             
             $tempZip = $rootDir . '/data/update-temp.zip';
@@ -115,19 +115,53 @@ try {
             }
             
             $zip = new ZipArchive;
-            if ($zip->open($tempZip) === TRUE) {
-                $zip->extractTo($rootDir);
+            if ($zip->open($tempZip) !== TRUE) {
+                @unlink($tempZip);
+                throw new Exception("Erro ao abrir o .zip da atualização; nada foi alterado.");
+            }
+
+            // O .zip precisa ter o app na raiz; dados locais, .env e .key nunca são sobrescritos.
+            $names = [];
+            $hasConfig = false;
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $name = $zip->getNameIndex($i);
+                if ($name === 'config.php') $hasConfig = true;
+                if (strpos($name, '..') !== false || $name[0] === '/' || strpos($name, ':') !== false
+                    || preg_match('#^data/#', $name) || in_array($name, ['.env', '.key'], true)) {
+                    continue;
+                }
+                $names[] = $name;
+            }
+            if (!$hasConfig) {
                 $zip->close();
                 @unlink($tempZip);
-                echo json_encode([
-                    'success' => true, 
-                    'message' => 'KodeWeb Explorer foi auto-atualizado com sucesso para a versão ' . ($releaseData['tag_name'] ?? 'mais recente') . '!',
-                    'new_version' => $releaseData['tag_name'] ?? ''
-                ]);
-            } else {
-                if (file_exists($tempZip)) @unlink($tempZip);
-                throw new Exception("Erro ao tentar descompactar a atualização no diretório do servidor.");
+                throw new Exception("O .zip da release não tem o formato esperado; nada foi alterado.");
             }
+
+            // Backup dos arquivos atuais, para desfazer à mão uma versão com problema
+            $backupFile = $rootDir . '/data/backup-' . preg_replace('/[^A-Za-z0-9._-]/', '', $app_version ?? 'old') . '-' . date('Ymd-His') . '.zip';
+            $backup = new ZipArchive;
+            if ($backup->open($backupFile, ZipArchive::CREATE) === TRUE) {
+                $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($rootDir, FilesystemIterator::SKIP_DOTS));
+                foreach ($it as $f) {
+                    $rel = str_replace('\\', '/', substr($f->getPathname(), strlen($rootDir) + 1));
+                    if (preg_match('#^(data|vendor|\.git)/#', $rel) || in_array($rel, ['.env', '.key'], true)) continue;
+                    $backup->addFile($f->getPathname(), $rel);
+                }
+                $backup->close();
+            }
+
+            $ok = $zip->extractTo($rootDir, $names);
+            $zip->close();
+            @unlink($tempZip);
+            if (!$ok) {
+                throw new Exception("Falha ao extrair a atualização. Há um backup em data/.");
+            }
+            echo json_encode([
+                'success' => true,
+                'message' => 'KodeWeb Explorer foi atualizado para a versão ' . ($releaseData['tag_name'] ?? 'mais recente') . '!',
+                'new_version' => $releaseData['tag_name'] ?? ''
+            ]);
             break;
 
         default:

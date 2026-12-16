@@ -29,9 +29,15 @@ $mimes = [
     'mp3'  => 'audio/mpeg'
 ];
 
-$mimeType = $mimes[$ext] ?? @mime_content_type($absPath) ?? 'application/octet-stream';
+// mime_content_type devolve false (não null) quando falha: o ?? não cobria esse caso
+$mimeType = $mimes[$ext] ?? (@mime_content_type($absPath) ?: 'application/octet-stream');
 
 header('Content-Type: ' . $mimeType);
+header('X-Content-Type-Options: nosniff');
+// SVG/HTML abertos pelo visualizador não podem rodar script com a sessão do Explorer
+if (in_array($ext, ['svg', 'html', 'htm', 'xhtml', 'xml'], true)) {
+    header("Content-Security-Policy: sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'");
+}
 header('Content-Length: ' . filesize($absPath));
 header('Cache-Control: private, max-age=3600');
 

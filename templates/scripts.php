@@ -1,12 +1,13 @@
 <!-- Carregamento Modular de Scripts Javascript Vanilla -->
-<script src="app/api.js?v=<?= time() ?>"></script>
-<script src="app/state.js?v=<?= time() ?>"></script>
-<script src="app/explorer.js?v=<?= time() ?>"></script>
-<script src="app/view.js?v=<?= time() ?>"></script>
-<script src="app/terminal.js?v=<?= time() ?>"></script>
-<script src="app/details.js?v=<?= time() ?>"></script>
-<script src="app/viewer.js?v=<?= time() ?>"></script>
-<script src="app/init.js?v=<?= time() ?>"></script>
+<script src="<?= kwx_asset('app/api.js') ?>"></script>
+<script src="<?= kwx_asset('app/state.js') ?>"></script>
+<script src="<?= kwx_asset('app/explorer.js') ?>"></script>
+<script src="<?= kwx_asset('app/view.js') ?>"></script>
+<script src="<?= kwx_asset('app/terminal.js') ?>"></script>
+<script src="<?= kwx_asset('app/details.js') ?>"></script>
+<script src="<?= kwx_asset('app/viewer.js') ?>"></script>
+<script src="<?= kwx_asset('app/init.js') ?>"></script>
+<script src="<?= kwx_asset('app/manage.js') ?>"></script>
 
 <script>
 // Registro do Service Worker PWA

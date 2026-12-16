@@ -1,5 +1,14 @@
 // app/state.js - Gerenciamento Central de Estado e Toasts do KodeWeb Explorer
 
+// Argumento de JS seguro dentro de um atributo onclick="...": vira uma string JSON escapada para HTML
+function jsArg(value) {
+    return escapeHTML(JSON.stringify(String(value ?? '')));
+}
+
+function escapeHTML(value) {
+    return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 const AppState = {
     currentPath: '',
     currentFiles: [],
@@ -11,7 +20,8 @@ const AppState = {
     focusedPanel: 'list' // 'list' ou 'tree'
 };
 
-function showToast(message, type = 'info', duration = 3500) {
+// action (opcional): { label, onClick } mostra um botão no aviso, como o "Desfazer"
+function showToast(message, type = 'info', duration = 3500, action = null) {
     const container = document.getElementById('toast-container');
     if (!container) return;
     
@@ -48,7 +58,18 @@ function showToast(message, type = 'info', duration = 3500) {
         toast.style.border = '1px solid var(--accent)';
     }
     
-    toast.innerHTML = `<span>${icon}</span> <span>${message}</span>`;
+    toast.innerHTML = `<span>${icon}</span> <span>${escapeHTML(message)}</span>`;
+    if (action && action.label) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'kwx-toast-action';
+        btn.textContent = action.label;
+        btn.addEventListener('click', () => {
+            toast.remove();
+            action.onClick();
+        });
+        toast.appendChild(btn);
+    }
     container.appendChild(toast);
     
     requestAnimationFrame(() => {
@@ -150,7 +171,7 @@ function copyTextToClipboard(text, successMsg = 'Copiado para a área de transfe
     if (navigator.clipboard && window.isSecureContext) {
         navigator.clipboard.writeText(text).then(() => {
             if (typeof showToast === 'function') showToast(successMsg, 'success');
-            else alert(successMsg);
+
         }).catch(err => {
             console.error('Erro ao copiar', err);
             if (typeof showToast === 'function') showToast('Erro ao copiar', 'error');
@@ -168,7 +189,7 @@ function copyTextToClipboard(text, successMsg = 'Copiado para a área de transfe
             document.body.removeChild(textArea);
             if (successful) {
                 if (typeof showToast === 'function') showToast(successMsg, 'success');
-                else alert(successMsg);
+
             } else {
                 if (typeof showToast === 'function') showToast('Falha ao copiar', 'error');
             }

@@ -121,7 +121,7 @@ async function openFileViewer(relPath, fallbackName = '') {
                 renderExcelSheet(workbook.Sheets[workbook.SheetNames[0]], sheetContent);
             }
         } catch (e) {
-            sheetContent.innerHTML = `<div style="color:var(--accent-danger); padding:20px;">Falha na conversão SheetJS: ${e.message}</div>`;
+            sheetContent.innerHTML = `<div style="color:var(--accent-danger); padding:20px;">Falha na conversão SheetJS: ${escapeHTML(e.message)}</div>`;
         }
         return;
     }
@@ -143,7 +143,7 @@ async function openFileViewer(relPath, fallbackName = '') {
                 docContent.innerHTML = '<p>A biblioteca Mammoth não foi carregada pelo navegador.</p>';
             }
         } catch (e) {
-            docContent.innerHTML = `<div style="color:var(--accent-danger); padding:20px;">Não foi possível visualizar este documento: ${e.message}</div>`;
+            docContent.innerHTML = `<div style="color:var(--accent-danger); padding:20px;">Não foi possível visualizar este documento: ${escapeHTML(e.message)}</div>`;
         }
         return;
     }
@@ -195,7 +195,7 @@ async function openFileViewer(relPath, fallbackName = '') {
                     if (pptxLoading) pptxLoading.style.display = 'none';
                     const details = err.errors ? JSON.stringify(err.errors) : '';
                     console.error("PPTX Error:", err);
-                    pptxWrap.innerHTML = `<div style="color:var(--accent-danger); padding:20px;">Erro ao carregar a apresentação: ${err.message || err} <br/>${details}</div>`;
+                    pptxWrap.innerHTML = `<div style="color:var(--accent-danger); padding:20px;">Erro ao carregar a apresentação: ${escapeHTML(err.message || err)} <br/>${escapeHTML(details)}</div>`;
                 });
             } else {
                 if (pptxLoading) pptxLoading.style.display = 'none';
@@ -203,7 +203,7 @@ async function openFileViewer(relPath, fallbackName = '') {
             }
         } catch (e) {
             if (pptxLoading) pptxLoading.style.display = 'none';
-            pptxWrap.innerHTML = `<div style="color:var(--accent-danger); padding:20px;">Não foi possível visualizar a apresentação: ${e.message}</div>`;
+            pptxWrap.innerHTML = `<div style="color:var(--accent-danger); padding:20px;">Não foi possível visualizar a apresentação: ${escapeHTML(e.message)}</div>`;
         }
         return;
     }
@@ -311,6 +311,7 @@ async function saveAceEditorContent() {
 function downloadCurrentViewerFile() {
     if (!currentViewerFilePath) return;
     if (typeof PUBLIC_SHARE_CODE !== 'undefined' && PUBLIC_SHARE_CODE) {
+        if (typeof PUBLIC_ALLOW_DOWNLOAD !== 'undefined' && !PUBLIC_ALLOW_DOWNLOAD) return;
         window.location.href = `public.php?code=${encodeURIComponent(PUBLIC_SHARE_CODE)}&sub=${encodeURIComponent(currentViewerFilePath)}&download=1`;
     } else {
         window.location.href = `api/download.php?items=${encodeURIComponent(JSON.stringify([currentViewerFilePath]))}`;

@@ -42,12 +42,12 @@ function createTreeNode(folder) {
     const safeId = 'tree-sub-' + folder.path.replace(/[^a-zA-Z0-9]/g, '_');
     
     li.innerHTML = `
-        <div class="tree-item" data-item-path="${folder.path}" onclick="handleTreeItemClick(event, '${folder.path}', ${hasChildren})" ondragover="handleTreeDragOver(event, this)" ondragleave="handleTreeDragLeave(event, this)" ondrop="handleTreeDrop(event, '${folder.path}', this)">
-            <span class="tree-toggle ${hasChildren ? 'has-child' : ''}" onclick="handleToggleClick(event, '${folder.path}')">${toggleIcon}</span>
+        <div class="tree-item" data-item-path="${escapeHTML(folder.path)}" onclick="handleTreeItemClick(event, ${jsArg(folder.path)}, ${hasChildren})" ondragover="handleTreeDragOver(event, this)" ondragleave="handleTreeDragLeave(event, this)" ondrop="handleTreeDrop(event, ${jsArg(folder.path)}, this)">
+            <span class="tree-toggle ${hasChildren ? 'has-child' : ''}" onclick="handleToggleClick(event, ${jsArg(folder.path)})">${toggleIcon}</span>
             <span class="tree-icon">📂</span>
-            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${folder.name}</span>
+            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHTML(folder.name)}</span>
         </div>
-        <ul class="tree-list" id="${safeId}" data-sub-path="${folder.path}" style="display: none;"></ul>
+        <ul class="tree-list" id="${safeId}" data-sub-path="${escapeHTML(folder.path)}" style="display: none;"></ul>
     `;
     
     return li;

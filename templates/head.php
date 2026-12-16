@@ -2,8 +2,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>KodeWeb Explorer</title>
+    <meta name="csrf-token" content="<?= htmlspecialchars(kwx_csrf_token()) ?>">
     <link rel="icon" type="image/svg+xml" href="logo.svg">
-    <link rel="stylesheet" href="style.css?v=<?= time() ?>">
+    <link rel="stylesheet" href="<?= kwx_asset('style.css') ?>">
     
     <!-- PWA Configuration -->
     <link rel="manifest" href="manifest.json">

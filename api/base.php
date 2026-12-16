@@ -17,27 +17,57 @@ if (isset($env['WORKSPACE_PATH']) && trim($env['WORKSPACE_PATH']) !== '') {
 $resolved = realpath($workspace_path);
 define('WORKSPACE_ROOT', $resolved !== false ? $resolved : str_replace('\\', '/', $workspace_path));
 
+class KwxPathException extends Exception {}
+
 /**
- * Converte um caminho relativo do Explorer para o caminho absoluto seguro no servidor
+ * Converte um caminho relativo do Explorer para o caminho absoluto no servidor.
+ * Qualquer segmento ".." (ou só de pontos/espaços, que o Windows reduz) é recusado,
+ * então o resultado nunca sai de WORKSPACE_ROOT.
  */
 function get_absolute_path($relativePath) {
-    $relativePath = str_replace(['../', '..\\'], '', $relativePath);
-    $relativePath = trim($relativePath, '/\\');
-    
-    if (empty($relativePath)) {
-        return WORKSPACE_ROOT;
+    $relativePath = (string)$relativePath;
+    if (strpos($relativePath, "\0") !== false) {
+        throw new KwxPathException("Caminho inválido.");
     }
-    
-    $full = WORKSPACE_ROOT . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relativePath);
-    return str_replace('\\', '/', $full);
+    $segments = [];
+    foreach (preg_split('#[\\\\/]+#', $relativePath) as $seg) {
+        if ($seg === '' || $seg === '.') continue;
+        if ($seg === '..' || preg_match('/^[.\s]+$/', $seg)) {
+            throw new KwxPathException("Caminho fora da raiz não é permitido.");
+        }
+        $segments[] = $seg;
+    }
+    $root = rtrim(str_replace('\\', '/', WORKSPACE_ROOT), '/');
+    if (!$segments) {
+        return $root === '' || substr($root, -1) === ':' ? $root . '/' : $root;
+    }
+    return $root . '/' . implode('/', $segments);
+}
+
+/** Igual a get_absolute_path(), mas recusa a própria raiz (excluir, renomear, mover...). */
+function get_item_path($relativePath) {
+    $abs = get_absolute_path($relativePath);
+    if (get_relative_path($abs) === '') {
+        throw new KwxPathException("Operação não permitida na pasta raiz.");
+    }
+    return $abs;
+}
+
+/** Nome de um único arquivo ou pasta: sem barras, sem "." / "..". */
+function valid_item_name($name) {
+    $name = trim((string)$name);
+    if ($name === '' || preg_match('/^[.\s]+$/', $name) || preg_match('#[\\\\/\0]#', $name)) {
+        throw new KwxPathException("Nome inválido: use só o nome, sem barras.");
+    }
+    return $name;
 }
 
 /**
  * Converte um caminho absoluto do servidor de volta para o caminho relativo da interface
  */
 function get_relative_path($absPath) {
-    $abs = str_replace('\\', '/', $absPath);
-    $root = str_replace('\\', '/', WORKSPACE_ROOT);
+    $abs = rtrim(str_replace('\\', '/', $absPath), '/');
+    $root = rtrim(str_replace('\\', '/', WORKSPACE_ROOT), '/');
     
     if ($abs === $root) {
         return '';
@@ -68,3 +98,22 @@ function get_file_permissions($filepath) {
 
 // Ação requisitada (GET ou POST)
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
+
+// Só leituras rodam por GET. Todo o resto precisa ser POST com o token CSRF da sessão,
+// para que um link ou outro site não consiga apagar, mover ou enviar arquivos.
+$kwx_script = basename($_SERVER['SCRIPT_FILENAME'] ?? '');
+$kwx_get_ok = in_array($kwx_script, ['search.php', 'serve.php', 'download.php'], true)
+    || ($kwx_script === 'files.php' && in_array($action, ['list_files', 'list_tree', 'read_file'], true))
+    || ($kwx_script === 'options.php' && $action === 'get_settings')
+    || ($kwx_script === 'shares.php' && $action === 'list');
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    if (!$kwx_get_ok) {
+        http_response_code(405);
+        echo json_encode(['success' => false, 'error' => 'Esta ação precisa ser enviada por POST.']);
+        exit;
+    }
+} elseif (!kwx_csrf_valid()) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'error' => 'Sessão expirada ou requisição inválida. Recarregue a página.']);
+    exit;
+}

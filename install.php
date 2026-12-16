@@ -4,6 +4,13 @@
 require_once __DIR__ . '/session.php';
 $auth_file = __DIR__ . '/data/auth.enc';
 $is_installed = file_exists($auth_file);
+
+// Depois de instalado esta página não roda mais: usuário e senha mudam em Opções (logado).
+// Para recomeçar do zero, apague data/auth.enc no servidor.
+if ($is_installed) {
+    header('Location: login.php');
+    exit;
+}
 $message = '';
 $message_type = ''; // 'success' or 'error'
 
@@ -44,6 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             @file_put_contents(__DIR__ . '/.env', $env_content);
             
             // Auto-logar após instalação e redirecionar
+            session_regenerate_id(true);
             $_SESSION['logged_in'] = true;
             $_SESSION['username'] = $username;
             header("Location: index.php");

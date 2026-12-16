@@ -21,7 +21,7 @@ try {
     $results = [];
     $maxResults = 250; // Teto para evitar travamento em hospedagens com milhões de arquivos
     
-    search_recursive($baseDir, strtolower($query), $results, $maxResults);
+    search_recursive($baseDir, mb_strtolower($query, 'UTF-8'), $results, $maxResults);
     
     echo json_encode([
         'success' => true, 
@@ -46,7 +46,7 @@ function search_recursive($dir, $q, &$results, $max) {
         $fullPath = $dir . '/' . $item;
         
         // Verifica correspondência no nome
-        if (strpos(strtolower($item), $q) !== false) {
+        if (mb_strpos(mb_strtolower($item, 'UTF-8'), $q) !== false) {
             $isDir = is_dir($fullPath);
             $size = $isDir ? 0 : @filesize($fullPath);
             $mtime = @filemtime($fullPath);
@@ -66,9 +66,10 @@ function search_recursive($dir, $q, &$results, $max) {
         }
         
         // Recursão para dentro das pastas
-        if (is_dir($fullPath)) {
-            // Não vasculha a própria pasta de dados do sistema se não solicitado
-            if (basename($fullPath) !== '.git' && basename($fullPath) !== 'data') {
+        // Não segue links (evita laços e saídas do workspace) nem entra em pastas pesadas/de sistema
+        if (is_dir($fullPath) && !is_link($fullPath)) {
+            if (!in_array($item, ['.git', 'node_modules', 'vendor', '.svn', '.hg'], true)
+                && realpath($fullPath) !== realpath(__DIR__ . '/../data')) {
                 search_recursive($fullPath, $q, $results, $max);
             }
         }

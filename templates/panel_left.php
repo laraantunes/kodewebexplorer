@@ -22,4 +22,9 @@
             <li style="text-align: center; color: var(--text-muted); font-size: 12px; padding: 20px;">Carregando diretórios...</li>
         </ul>
     </div>
+
+    <div class="kwx-left-footer">
+        <button type="button" onclick="openSharesModal()" title="Ver, renovar e revogar os links públicos">🔗 Links compartilhados</button>
+        <button type="button" onclick="openTrashModal()" title="Restaurar itens excluídos nos últimos 30 dias">🗑️ Lixeira</button>
+    </div>
 </aside>
