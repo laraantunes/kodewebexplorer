@@ -63,6 +63,14 @@ function updateDetailsPanel() {
         if (item.is_dir) renderFolderSize(sizeVal, item.path);
         dateVal.innerText = item.modified || '-';
         permsVal.innerText = item.perms || '-';
+        if (CAN_CHMOD_UI && item.perms) {
+            const edit = document.createElement('button');
+            edit.type = 'button';
+            edit.className = 'kwx-size-btn';
+            edit.textContent = 'Alterar';
+            edit.onclick = (e) => { e.stopPropagation(); openChmodModal(item); };
+            permsVal.append(' ', edit);
+        }
         pathVal.innerText = '/' + item.path;
         
         const btnShare = document.getElementById('detail-btn-share');
@@ -212,3 +220,87 @@ function renderFolderSize(el, path) {
     };
     el.append(btn);
 }
+
+// --- PERMISSÕES (CHMOD), só em servidores Linux/macOS ---
+const CAN_CHMOD_UI = typeof CAN_CHMOD !== 'undefined' && CAN_CHMOD;
+let chmodTarget = null;
+
+function chmodGridToOctal() {
+    let out = '';
+    document.querySelectorAll('#modal-chmod tbody tr').forEach(tr => {
+        let n = 0;
+        tr.querySelectorAll('input').forEach(cb => { if (cb.checked) n += Number(cb.dataset.bit); });
+        out += n;
+    });
+    return out;
+}
+
+function chmodOctalToGrid(octal) {
+    const digits = String(octal).replace(/^0(?=\d{3}$)/, '');
+    if (!/^[0-7]{3}$/.test(digits)) return;
+    document.querySelectorAll('#modal-chmod tbody tr').forEach((tr, i) => {
+        const n = Number(digits[i]);
+        tr.querySelectorAll('input').forEach(cb => { cb.checked = (n & Number(cb.dataset.bit)) !== 0; });
+    });
+}
+
+// Arquivos dentro de uma pasta: o mesmo número sem execução (755 -> 644)
+function chmodWithoutExec(octal) {
+    return String(octal).replace(/^0(?=\d{3}$)/, '').split('').map(d => Number(d) & 6).join('');
+}
+
+function openChmodModal(item) {
+    chmodTarget = item;
+    const current = String(item.perms || '0644').slice(-3);
+    document.getElementById('chmod-item-name').textContent = (item.is_dir ? '📁 ' : '📄 ') + item.name;
+    document.getElementById('chmod-octal').value = current;
+    chmodOctalToGrid(current);
+    document.getElementById('chmod-recursive-box').style.display = item.is_dir ? '' : 'none';
+    document.getElementById('chmod-recursive').checked = false;
+    document.getElementById('chmod-files-octal').value = chmodWithoutExec(current);
+    toggleChmodRecursive();
+    document.getElementById('modal-chmod').classList.add('active');
+}
+
+function toggleChmodRecursive() {
+    const on = document.getElementById('chmod-recursive').checked;
+    document.getElementById('chmod-files-row').style.display = on ? '' : 'none';
+    document.getElementById('chmod-files-hint').style.display = on ? '' : 'none';
+}
+
+async function submitChmod(event) {
+    event.preventDefault();
+    if (!chmodTarget) return;
+    const mode = document.getElementById('chmod-octal').value.trim();
+    const recursive = chmodTarget.is_dir && document.getElementById('chmod-recursive').checked;
+    const payload = { action: 'chmod', path: chmodTarget.path, mode };
+    if (recursive) {
+        payload.recursive = '1';
+        payload.files_mode = document.getElementById('chmod-files-octal').value.trim();
+        const ok = await AppDialog.confirm(`Aplicar ${mode} nas subpastas e ${payload.files_mode} em todos os arquivos dentro de "${chmodTarget.name}"?`, 'Permissões', 'Aplicar');
+        if (!ok) return;
+    }
+    const res = await apiPost('files', payload);
+    if (res && res.success) {
+        showToast(res.message, 'success');
+        closeModal('modal-chmod');
+        loadCurrentFolder();
+    } else {
+        showToast((res && res.error) || 'Erro ao alterar as permissões.', 'error');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const modal = document.getElementById('modal-chmod');
+    if (!modal) return;
+    modal.querySelectorAll('tbody input').forEach(cb => cb.addEventListener('change', () => {
+        const octal = chmodGridToOctal();
+        document.getElementById('chmod-octal').value = octal;
+        document.getElementById('chmod-files-octal').value = chmodWithoutExec(octal);
+    }));
+    document.getElementById('chmod-octal').addEventListener('input', (e) => {
+        chmodOctalToGrid(e.target.value.trim());
+        if (/^0?[0-7]{3}$/.test(e.target.value.trim())) document.getElementById('chmod-files-octal').value = chmodWithoutExec(e.target.value.trim());
+    });
+    document.getElementById('chmod-recursive').addEventListener('change', toggleChmodRecursive);
+});

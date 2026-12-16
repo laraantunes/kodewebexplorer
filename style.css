@@ -1524,6 +1524,18 @@ body {
 }
 .kwx-size-btn:hover:not(:disabled) { border-color: var(--accent); }
 .kwx-size-btn:disabled { opacity: 0.6; cursor: wait; }
+.kwx-chmod-name { font-size: 14px; font-weight: 600; margin-bottom: 12px; word-break: break-all; }
+.kwx-chmod-grid { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 13px; }
+.kwx-chmod-grid th, .kwx-chmod-grid td { padding: 6px; text-align: center; border-bottom: 1px solid var(--border-color); }
+.kwx-chmod-grid tbody th { text-align: left; font-weight: 500; color: var(--text-muted); }
+.kwx-chmod-grid input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+.kwx-chmod-octal { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 10px; }
+.kwx-chmod-octal input {
+    width: 70px; padding: 6px 8px; font-family: var(--font-mono); font-size: 14px;
+    background: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 6px;
+}
+.kwx-chmod-check { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 10px; cursor: pointer; }
+.kwx-chmod-hint { font-size: 12px; color: var(--text-muted); }
 .kwx-favorites {
     border-bottom: 1px solid var(--border-color);
     padding: 6px 6px 8px;

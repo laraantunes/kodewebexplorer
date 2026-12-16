@@ -217,6 +217,35 @@ try {
             ]);
             break;
 
+        // Permissões (chmod). Com "recursive", pastas internas recebem "mode" e arquivos "files_mode".
+        case 'chmod':
+            $abs = get_item_path($_POST['path'] ?? '');
+            if (!file_exists($abs)) throw new Exception("Item não encontrado.");
+            $parseMode = function ($v) {
+                $v = trim((string)$v);
+                if (!preg_match('/^0?[0-7]{3}$/', $v)) throw new Exception("Permissão inválida: use 3 dígitos de 0 a 7 (ex.: 755).");
+                return octdec($v);
+            };
+            $mode = $parseMode($_POST['mode'] ?? '');
+            $recursive = ($_POST['recursive'] ?? '') === '1' && is_dir($abs) && !is_link($abs);
+            $filesMode = $recursive ? $parseMode($_POST['files_mode'] ?? '') : $mode;
+            $changed = 0; $failed = 0;
+            if (@chmod($abs, $mode)) $changed++; else $failed++;
+            if ($recursive) {
+                $it = new RecursiveIteratorIterator(
+                    new RecursiveDirectoryIterator($abs, FilesystemIterator::SKIP_DOTS),
+                    RecursiveIteratorIterator::SELF_FIRST
+                );
+                foreach ($it as $f) {
+                    if ($f->isLink()) continue;
+                    if (@chmod($f->getPathname(), $f->isDir() ? $mode : $filesMode)) $changed++; else $failed++;
+                }
+            }
+            clearstatcache();
+            $msg = "Permissões aplicadas em $changed item(ns)." . ($failed ? " $failed falharam (sem permissão de dono)." : '');
+            echo json_encode(['success' => $changed > 0, 'message' => $msg, 'error' => $changed ? null : "Não foi possível alterar as permissões (o servidor precisa ser o dono do arquivo).", 'perms' => get_file_permissions($abs)]);
+            break;
+
         case 'rename':
             $path = $_POST['path'] ?? '';
             $newName = trim($_POST['new_name'] ?? '');

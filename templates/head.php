@@ -34,5 +34,6 @@
         const CURRENT_USERNAME = <?= json_encode($current_username) ?>;
         const INITIAL_WORKSPACE = <?= json_encode($resolved_ws) ?>;
         const IS_LOCAL = <?= json_encode($local) ?>;
+        const CAN_CHMOD = <?= json_encode(PHP_OS_FAMILY !== 'Windows') ?>;
     </script>
 </head>

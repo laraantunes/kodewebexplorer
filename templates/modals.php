@@ -7,5 +7,6 @@
 <?php require 'modals/options.php'; ?>
 <?php require 'modals/trash.php'; ?>
 <?php require 'modals/shares.php'; ?>
+<?php require 'modals/chmod.php'; ?>
 <?php /* o diálogo vem depois para ficar por cima das outras modais */ require 'modals/dialog.php'; ?>
 <?php require 'modals/terminal.php'; ?>
