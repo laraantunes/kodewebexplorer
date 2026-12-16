@@ -430,6 +430,11 @@ function showTreeContextMenu(event, path) {
         if (el) el.style.display = isRoot ? 'none' : '';
     });
 
+    const btnFav = document.getElementById('tree-ctx-fav');
+    if (btnFav) {
+        btnFav.textContent = isFavorite(path) ? '⭐ Remover das favoritas' : '⭐ Fixar nas favoritas';
+    }
+
     menu.style.left = event.clientX + 'px';
     menu.style.top = event.clientY + 'px';
     menu.classList.add('active');
@@ -496,6 +501,10 @@ async function handleTreeContextAction(action) {
         case 'move':
             if (isRoot) return showToast('Ação não permitida na pasta raiz.', 'error');
             openDestinationModal('move', [path]);
+            break;
+
+        case 'favorite':
+            await toggleFavorite(path);
             break;
 
         case 'get_link': {

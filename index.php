@@ -91,6 +91,7 @@ $resolved_ws = realpath($workspace_path) ?: $workspace_path;
         <div class="context-menu-item" id="tree-ctx-rename" onclick="handleTreeContextAction('rename')">✏️ Renomear...</div>
         <div class="context-menu-item" id="tree-ctx-copy" onclick="handleTreeContextAction('copy')">📋 Copiar para...</div>
         <div class="context-menu-item" id="tree-ctx-move" onclick="handleTreeContextAction('move')">📦 Mover para...</div>
+        <div class="context-menu-item" id="tree-ctx-fav" onclick="handleTreeContextAction('favorite')">⭐ Fixar nas favoritas</div>
         <div class="context-menu-item" id="tree-ctx-copy-path" onclick="handleTreeContextAction('copy_path')">🧭 Copiar caminho</div>
         <div class="context-menu-separator"></div>
         <div class="context-menu-item" id="tree-ctx-link" onclick="handleTreeContextAction('get_link')">🔗 Gerar link</div>
