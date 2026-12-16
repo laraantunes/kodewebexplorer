@@ -62,6 +62,10 @@ try {
             
             $env_content = "LOCAL_ENV=" . $is_local . "\n";
             $env_content .= "WORKSPACE_PATH=\"" . $new_path . "\"\n";
+            // Mantém as outras chaves do .env (ex.: IDE_URL)
+            foreach (@file($rootDir . '/.env', FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+                if (!preg_match('/^\s*(LOCAL_ENV|WORKSPACE_PATH)\s*=/', $line) && trim($line) !== '') $env_content .= $line . "\n";
+            }
             if (@file_put_contents($rootDir . '/.env', $env_content) !== false) {
                 echo json_encode(['success' => true, 'message' => "Ambiente e Workspace atualizados com sucesso!"]);
             } else {

@@ -380,6 +380,9 @@ function showContextMenu(event, path, idx) {
     const btnExtract = document.getElementById('ctx-btn-extract');
     if (btnExtract) btnExtract.style.display = (AppState.selectedItems.length === 1 && ctxItem && !ctxItem.is_dir && strToExt(ctxItem.ext) === 'zip') ? 'block' : 'none';
 
+    const btnIde = document.getElementById('ctx-btn-ide');
+    if (btnIde) btnIde.style.display = (typeof IDE_URL !== 'undefined' && IDE_URL && AppState.selectedItems.length === 1 && ctxItem && !ctxItem.is_dir) ? 'block' : 'none';
+
     const btnFav = document.getElementById('ctx-btn-fav');
     if (btnFav) {
         const single = AppState.selectedItems.length === 1 && ctxItem && ctxItem.is_dir;
@@ -446,6 +449,14 @@ async function handleAction(actionType) {
                 AppState.selectedItems = [res.path];
                 loadCurrentFolder();
             } else showToast(res.error || 'Erro ao compactar.', 'error');
+            break;
+        }
+        case 'open_ide': {
+            if (!firstItem || firstItem.is_dir || !IDE_URL) return;
+            // O caminho vai no hash: não chega aos logs do servidor. A janela com nome reaproveita a IDE aberta.
+            const root = String(INITIAL_WORKSPACE).replace(/\\/g, '/').replace(/\/+$/, '');
+            const abs = root + '/' + firstItem.path;
+            window.open(IDE_URL + '#open=' + encodeURIComponent(abs), 'kodeweb-ide');
             break;
         }
         case 'favorite': {

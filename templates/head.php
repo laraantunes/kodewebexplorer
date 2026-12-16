@@ -35,5 +35,12 @@
         const INITIAL_WORKSPACE = <?= json_encode($resolved_ws) ?>;
         const IS_LOCAL = <?= json_encode($local) ?>;
         const CAN_CHMOD = <?= json_encode(PHP_OS_FAMILY !== 'Windows') ?>;
+        <?php
+        // "Abrir na IDE": IDE_URL no .env, ou o KodeWeb instalado ao lado (pasta kodeweb)
+        $kwx_ide_url = trim((string)($env['IDE_URL'] ?? ''));
+        if ($kwx_ide_url === '' && is_file(dirname(__DIR__, 2) . '/kodeweb/index.php')) $kwx_ide_url = '../kodeweb/';
+        if ($kwx_ide_url !== '' && !preg_match('#^(https?://|\.\./|/)#i', $kwx_ide_url)) $kwx_ide_url = '';
+        ?>
+        const IDE_URL = <?= json_encode($kwx_ide_url) ?>;
     </script>
 </head>
