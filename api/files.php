@@ -293,6 +293,86 @@ try {
             echo json_encode(['success' => true, 'message' => $msg, 'failed' => $failed]);
             break;
 
+        case 'compress':
+            // Selected items → one .zip in the current folder.
+            if (!class_exists('ZipArchive')) throw new Exception("A extensão ZipArchive do PHP não está ativada.");
+            $items = $_POST['items'] ?? [];
+            if (is_string($items)) $items = json_decode($items, true) ?: [$items];
+            $folderRel = (string)($_POST['folder'] ?? '');
+            $absFolder = get_absolute_path($folderRel);
+            if (!is_dir($absFolder)) throw new Exception("Pasta não encontrada.");
+            $zipName = trim((string)($_POST['name'] ?? ''));
+            if ($zipName === '') $zipName = 'arquivos.zip';
+            if (strtolower(substr($zipName, -4)) !== '.zip') $zipName .= '.zip';
+            if (!valid_item_name($zipName)) throw new Exception("Nome de arquivo inválido.");
+            $target = $absFolder . '/' . $zipName;
+            if (file_exists($target)) $target = unique_target($absFolder, $zipName);
+
+            $zip = new ZipArchive();
+            if ($zip->open($target, ZipArchive::CREATE | ZipArchive::EXCL) !== true) throw new Exception("Não foi possível criar o .zip.");
+            $added = 0;
+            $addTree = function ($abs, $inZip) use (&$addTree, $zip, $target, &$added) {
+                if (is_link($abs)) return;
+                if (is_dir($abs)) {
+                    $zip->addEmptyDir($inZip);
+                    foreach (array_diff(@scandir($abs) ?: [], ['.', '..']) as $f) $addTree("$abs/$f", "$inZip/$f");
+                } elseif (realpath($abs) !== realpath($target)) {
+                    $zip->addFile($abs, $inZip);
+                    $added++;
+                }
+            };
+            foreach ($items as $rel) {
+                $abs = get_item_path($rel);
+                if (file_exists($abs)) $addTree($abs, basename($abs));
+            }
+            $zip->close();
+            if (!file_exists($target)) throw new Exception("Nada para compactar.");
+            echo json_encode(['success' => true, 'message' => "$added arquivo(s) compactado(s) em " . basename($target) . ".", 'path' => get_relative_path($target)]);
+            break;
+
+        case 'extract':
+            // A .zip → a new folder next to it (never over existing files).
+            if (!class_exists('ZipArchive')) throw new Exception("A extensão ZipArchive do PHP não está ativada.");
+            $absZip = get_item_path((string)($_POST['path'] ?? ''));
+            if (!is_file($absZip) || strtolower(pathinfo($absZip, PATHINFO_EXTENSION)) !== 'zip') throw new Exception("Escolha um arquivo .zip.");
+            $zip = new ZipArchive();
+            if ($zip->open($absZip) !== true) throw new Exception("Não foi possível abrir o .zip (arquivo corrompido?).");
+            $parent = dirname($absZip);
+            $folderName = pathinfo($absZip, PATHINFO_FILENAME);
+            $dest = $parent . '/' . $folderName;
+            for ($n = 2; file_exists($dest); $n++) $dest = $parent . '/' . $folderName . " ($n)";
+
+            // Check every entry first: no absolute paths, no "..", sane size.
+            $total = 0;
+            $entries = [];
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $st = $zip->statIndex($i);
+                $name = str_replace('\\', '/', $st['name']);
+                $parts = array_filter(explode('/', $name), 'strlen');
+                foreach ($parts as $p) {
+                    if ($p === '..' || $p === '.' || trim($p, ". ") === '') { $zip->close(); throw new Exception("O .zip tem caminhos inválidos e não foi extraído."); }
+                }
+                if ($name === '' || $name[0] === '/' || preg_match('/^[A-Za-z]:/', $name)) { $zip->close(); throw new Exception("O .zip tem caminhos absolutos e não foi extraído."); }
+                $total += $st['size'];
+                $entries[] = [$i, implode('/', $parts), substr($name, -1) === '/'];
+            }
+            if ($total > 2 * 1024 * 1024 * 1024) { $zip->close(); throw new Exception("O conteúdo descompactado passa de 2 GB."); }
+            if (!@mkdir($dest, 0755, true)) { $zip->close(); throw new Exception("Não foi possível criar a pasta de destino."); }
+            $count = 0;
+            foreach ($entries as [$i, $rel, $isDir]) {
+                $out = $dest . '/' . $rel;
+                if ($isDir) { @mkdir($out, 0755, true); continue; }
+                @mkdir(dirname($out), 0755, true);
+                $in = $zip->getStream($zip->getNameIndex($i));
+                if (!$in) continue;
+                $fh = @fopen($out, 'wb');
+                if ($fh) { stream_copy_to_stream($in, $fh); fclose($fh); $count++; }
+                fclose($in);
+            }
+            $zip->close();
+            echo json_encode(['success' => true, 'message' => "$count arquivo(s) extraído(s) em " . basename($dest) . ".", 'path' => get_relative_path($dest)]);
+            break;
+
         default:
             throw new Exception("Ação '$action' não reconhecida em files.php");
     }

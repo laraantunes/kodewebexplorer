@@ -376,6 +376,10 @@ function showContextMenu(event, path, idx) {
     const btnDelete = document.getElementById('ctx-btn-delete');
     if (btnDelete) btnDelete.style.display = 'block';
 
+    const ctxItem = AppState.currentFiles.find(f => f.path === path) || (AppState.searchResults || []).find(f => f.path === path);
+    const btnExtract = document.getElementById('ctx-btn-extract');
+    if (btnExtract) btnExtract.style.display = (AppState.selectedItems.length === 1 && ctxItem && !ctxItem.is_dir && strToExt(ctxItem.ext) === 'zip') ? 'block' : 'none';
+
     const menu = document.getElementById('file-context-menu');
     if (!menu) return;
 
@@ -423,6 +427,32 @@ async function handleAction(actionType) {
     }
 
     switch (actionType) {
+        case 'compress': {
+            if (!AppState.selectedItems.length) return showToast('Selecione o que compactar.', 'warning');
+            const suggested = (count === 1 ? (firstItem ? firstItem.name.replace(/\.[^.]+$/, '') : 'arquivos') : (basename(AppState.currentPath) || 'arquivos')) + '.zip';
+            const name = await AppDialog.prompt('Nome do arquivo .zip (criado nesta pasta):', suggested, 'Compactar');
+            if (!name) return;
+            showToast('Compactando...', 'info');
+            const res = await apiPost('files', { action: 'compress', items: targetPaths, folder: AppState.currentPath, name });
+            if (res.success) {
+                showToast(res.message, 'success');
+                AppState.selectedItems = [res.path];
+                loadCurrentFolder();
+            } else showToast(res.error || 'Erro ao compactar.', 'error');
+            break;
+        }
+        case 'extract': {
+            if (!firstItem || strToExt(firstItem.ext) !== 'zip') return showToast('Escolha um arquivo .zip.', 'warning');
+            showToast('Extraindo...', 'info');
+            const res = await apiPost('files', { action: 'extract', path: firstItem.path });
+            if (res.success) {
+                showToast(res.message, 'success');
+                AppState.selectedItems = [res.path];
+                loadCurrentFolder();
+                if (typeof loadTreeRoot === 'function') loadTreeRoot();
+            } else showToast(res.error || 'Erro ao extrair.', 'error');
+            break;
+        }
         case 'open':
             if (!firstItem) return;
             if (firstItem.is_dir) {
