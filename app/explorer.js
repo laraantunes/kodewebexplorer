@@ -230,3 +230,59 @@ async function handleTreeDrop(event, destPath, el) {
         console.error(e);
     }
 }
+
+// --- PASTAS FAVORITAS (fixadas no topo da barra lateral, salvas no servidor) ---
+let favoriteFolders = [];
+
+async function loadFavorites() {
+    const res = await apiPost('options', { action: 'favorites', op: 'list' });
+    if (res && res.success) {
+        favoriteFolders = res.favorites;
+        renderFavorites();
+    }
+}
+
+function isFavorite(path) {
+    return favoriteFolders.some(f => f.path === path);
+}
+
+async function toggleFavorite(path) {
+    const adding = !isFavorite(path);
+    const res = await apiPost('options', { action: 'favorites', op: adding ? 'add' : 'remove', path });
+    if (res && res.success) {
+        favoriteFolders = res.favorites;
+        renderFavorites();
+        showToast(adding ? 'Pasta fixada nas favoritas.' : 'Pasta removida das favoritas.', 'success');
+    } else {
+        showToast((res && res.error) || 'Erro ao atualizar as favoritas.', 'error');
+    }
+}
+
+function renderFavorites() {
+    const box = document.getElementById('kwx-favorites');
+    const list = document.getElementById('kwx-favorites-list');
+    if (!box || !list) return;
+    box.style.display = favoriteFolders.length ? '' : 'none';
+    list.innerHTML = '';
+    favoriteFolders.forEach(fav => {
+        const li = document.createElement('li');
+        li.className = 'kwx-fav-item' + (fav.path === AppState.currentPath ? ' active' : '') + (fav.exists ? '' : ' missing');
+        li.title = fav.exists ? (fav.path || '/') : 'Esta pasta não existe mais';
+        const name = document.createElement('span');
+        name.className = 'kwx-fav-name';
+        name.textContent = '📁 ' + fav.name;
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'kwx-fav-remove';
+        rm.title = 'Remover das favoritas';
+        rm.textContent = '✕';
+        rm.onclick = (e) => { e.stopPropagation(); toggleFavorite(fav.path); };
+        li.append(name, rm);
+        li.onclick = () => {
+            if (!fav.exists) return showToast('Esta pasta não existe mais.', 'warning');
+            navigateTo(fav.path);
+            if (window.innerWidth <= 768 && typeof closeMobileDrawers === 'function') closeMobileDrawers();
+        };
+        list.append(li);
+    });
+}

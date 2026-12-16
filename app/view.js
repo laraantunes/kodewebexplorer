@@ -380,6 +380,13 @@ function showContextMenu(event, path, idx) {
     const btnExtract = document.getElementById('ctx-btn-extract');
     if (btnExtract) btnExtract.style.display = (AppState.selectedItems.length === 1 && ctxItem && !ctxItem.is_dir && strToExt(ctxItem.ext) === 'zip') ? 'block' : 'none';
 
+    const btnFav = document.getElementById('ctx-btn-fav');
+    if (btnFav) {
+        const single = AppState.selectedItems.length === 1 && ctxItem && ctxItem.is_dir;
+        btnFav.style.display = single ? 'block' : 'none';
+        if (single) btnFav.textContent = isFavorite(ctxItem.path) ? '⭐ Remover das favoritas' : '⭐ Fixar nas favoritas';
+    }
+
     const menu = document.getElementById('file-context-menu');
     if (!menu) return;
 
@@ -439,6 +446,11 @@ async function handleAction(actionType) {
                 AppState.selectedItems = [res.path];
                 loadCurrentFolder();
             } else showToast(res.error || 'Erro ao compactar.', 'error');
+            break;
+        }
+        case 'favorite': {
+            if (!firstItem || !firstItem.is_dir) return;
+            await toggleFavorite(firstItem.path);
             break;
         }
         case 'extract': {

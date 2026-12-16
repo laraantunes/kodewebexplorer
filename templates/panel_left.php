@@ -16,6 +16,11 @@
         <button onclick="openOptionsModal('workspace')" style="background: transparent; border: none; color: var(--accent); cursor: pointer; font-size: 11px; text-decoration: underline;">Alterar</button>
     </div>
 
+    <div class="kwx-favorites" id="kwx-favorites" style="display: none;">
+        <div class="kwx-favorites-title">⭐ Favoritas</div>
+        <ul id="kwx-favorites-list"></ul>
+    </div>
+
     <div class="tree-container" id="tree-root-container">
         <!-- Estrutura da árvore montada via Javascript Vanilla -->
         <ul class="tree-list root-list" id="main-tree-ul">

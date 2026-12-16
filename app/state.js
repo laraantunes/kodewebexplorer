@@ -100,6 +100,7 @@ function navigateTo(targetPath) {
     if (typeof highlightTreeItem === 'function') {
         highlightTreeItem(AppState.currentPath);
     }
+    if (typeof renderFavorites === 'function') renderFavorites();
 }
 
 function renderBreadcrumb() {

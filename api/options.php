@@ -21,6 +21,36 @@ try {
             ]);
             break;
 
+        // Pastas favoritas, guardadas por workspace em data/favorites.json
+        case 'favorites':
+            $favFile = $rootDir . '/data/favorites.json';
+            $all = is_file($favFile) ? (json_decode((string)@file_get_contents($favFile), true) ?: []) : [];
+            $key = str_replace('\\', '/', WORKSPACE_ROOT);
+            $list = array_values(array_filter($all[$key] ?? [], 'is_string'));
+            $op = $_POST['op'] ?? 'list';
+            if ($op === 'add' || $op === 'remove') {
+                $path = trim(str_replace('\\', '/', (string)($_POST['path'] ?? '')), '/');
+                if ($op === 'add') {
+                    if (!is_dir(get_absolute_path($path))) throw new Exception("Pasta não encontrada.");
+                    if (!in_array($path, $list, true)) $list[] = $path;
+                } else {
+                    $list = array_values(array_filter($list, fn($p) => $p !== $path));
+                }
+                $all[$key] = $list;
+                if (@file_put_contents($favFile, json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX) === false) {
+                    throw new Exception("Falha ao salvar as favoritas.");
+                }
+            } elseif ($op !== 'list') {
+                throw new Exception("Operação inválida.");
+            }
+            $out = [];
+            foreach ($list as $p) {
+                try { $exists = is_dir(get_absolute_path($p)); } catch (Exception $e) { $exists = false; }
+                $out[] = ['path' => $p, 'name' => $p === '' ? basename(WORKSPACE_ROOT) : basename($p), 'exists' => $exists];
+            }
+            echo json_encode(['success' => true, 'favorites' => $out]);
+            break;
+
         case 'save_settings':
             // Aspas e quebras de linha quebrariam o .env (ou injetariam outras chaves nele)
             $raw_path = str_replace('\\', '/', trim(str_replace(['"', "\r", "\n"], '', $_POST['workspace_path'] ?? '')));

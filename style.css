@@ -1512,6 +1512,45 @@ body {
 
 
 /* --- Lixeira e Links compartilhados --- */
+.kwx-favorites {
+    border-bottom: 1px solid var(--border-color);
+    padding: 6px 6px 8px;
+    flex-shrink: 0;
+    max-height: 30%;
+    overflow-y: auto;
+}
+.kwx-favorites-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    padding: 2px 8px 4px;
+}
+.kwx-favorites ul { list-style: none; margin: 0; padding: 0; }
+.kwx-fav-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+}
+.kwx-fav-item:hover { background: var(--bg-hover); }
+.kwx-fav-item.active { background: var(--bg-hover); color: var(--accent); }
+.kwx-fav-item.missing { opacity: 0.5; text-decoration: line-through; }
+.kwx-fav-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kwx-fav-remove {
+    background: transparent;
+    border: 0;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 11px;
+    padding: 2px 4px;
+    opacity: 0;
+}
+.kwx-fav-item:hover .kwx-fav-remove { opacity: 1; }
+@media (hover: none) { .kwx-fav-remove { opacity: 1; } }
 .kwx-left-footer {
     border-top: 1px solid var(--border-color);
     padding: 6px;

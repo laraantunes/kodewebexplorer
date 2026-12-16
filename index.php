@@ -62,6 +62,7 @@ $resolved_ws = realpath($workspace_path) ?: $workspace_path;
         <div class="context-menu-item" onclick="handleAction('rename')">✏️ Renomear...</div>
         <div class="context-menu-item" onclick="handleAction('copy')">📋 Copiar para...</div>
         <div class="context-menu-item" onclick="handleAction('move')">📦 Mover para...</div>
+        <div class="context-menu-item" id="ctx-btn-fav" onclick="handleAction('favorite')" style="display: none;">⭐ Fixar nas favoritas</div>
         <div class="context-menu-item" onclick="handleAction('compress')">🗜️ Compactar em .zip...</div>
         <div class="context-menu-item" id="ctx-btn-extract" onclick="handleAction('extract')" style="display: none;">📂 Extrair aqui</div>
         <div class="context-menu-separator"></div>

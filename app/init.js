@@ -53,6 +53,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Inicia a renderização principal
     renderBreadcrumb();
     loadTreeRoot();
+    loadFavorites();
     loadCurrentFolder();
 });
 
