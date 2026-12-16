@@ -392,6 +392,8 @@ function showContextMenu(event, path, idx) {
 
     const menu = document.getElementById('file-context-menu');
     if (!menu) return;
+    if (typeof hideFavoriteContextMenu === 'function') hideFavoriteContextMenu();
+    if (typeof hideTreeContextMenu === 'function') hideTreeContextMenu();
 
     let x = event.clientX;
     let y = event.clientY;
@@ -1053,6 +1055,8 @@ document.addEventListener('DOMContentLoaded', () => {
             
             const menu = document.getElementById('file-context-menu');
             if (!menu) return;
+            if (typeof hideFavoriteContextMenu === 'function') hideFavoriteContextMenu();
+            if (typeof hideTreeContextMenu === 'function') hideTreeContextMenu();
             
             let x = event.clientX;
             let y = event.clientY;

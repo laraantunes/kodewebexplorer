@@ -71,6 +71,36 @@ $resolved_ws = realpath($workspace_path) ?: $workspace_path;
         <div class="context-menu-item" onclick="handleAction('details')">ℹ️ Propriedades</div>
     </div>
 
+    <!-- Menu de Contexto das Pastas Favoritadas -->
+    <div class="context-menu" id="fav-context-menu">
+        <div class="context-menu-item" id="fav-ctx-open" onclick="handleFavoriteContextAction('open')">📂 Abrir pasta</div>
+        <div class="context-menu-item" id="fav-ctx-alias" onclick="handleFavoriteContextAction('alias')">✏️ Definir alias...</div>
+        <div class="context-menu-item" id="fav-ctx-clear-alias" onclick="handleFavoriteContextAction('clear_alias')" style="display: none;">↩️ Remover alias</div>
+        <div class="context-menu-separator" id="fav-ctx-sep-move"></div>
+        <div class="context-menu-item" id="fav-ctx-up" onclick="handleFavoriteContextAction('move_up')">⬆️ Mover para cima</div>
+        <div class="context-menu-item" id="fav-ctx-down" onclick="handleFavoriteContextAction('move_down')">⬇️ Mover para baixo</div>
+        <div class="context-menu-separator"></div>
+        <div class="context-menu-item" id="fav-ctx-remove" onclick="handleFavoriteContextAction('remove')" style="color: var(--accent-danger);">⭐ Remover das favoritas</div>
+    </div>
+
+    <!-- Menu de Contexto das Pastas da Barra Lateral -->
+    <div class="context-menu" id="tree-context-menu">
+        <div class="context-menu-item" id="tree-ctx-new-folder" onclick="handleTreeContextAction('new_folder')">📁+ Criar subpasta...</div>
+        <div class="context-menu-item" id="tree-ctx-new-file" onclick="handleTreeContextAction('new_file')">📄+ Criar arquivo...</div>
+        <div class="context-menu-separator"></div>
+        <div class="context-menu-item" id="tree-ctx-rename" onclick="handleTreeContextAction('rename')">✏️ Renomear...</div>
+        <div class="context-menu-item" id="tree-ctx-copy" onclick="handleTreeContextAction('copy')">📋 Copiar para...</div>
+        <div class="context-menu-item" id="tree-ctx-move" onclick="handleTreeContextAction('move')">📦 Mover para...</div>
+        <div class="context-menu-item" id="tree-ctx-copy-path" onclick="handleTreeContextAction('copy_path')">🧭 Copiar caminho</div>
+        <div class="context-menu-separator"></div>
+        <div class="context-menu-item" id="tree-ctx-link" onclick="handleTreeContextAction('get_link')">🔗 Gerar link</div>
+        <div class="context-menu-item" id="tree-ctx-download" onclick="handleTreeContextAction('download')">📥 Baixar ZIP</div>
+        <div class="context-menu-item" id="tree-ctx-terminal" onclick="handleTreeContextAction('terminal')">💻 Abrir terminal aqui</div>
+        <div class="context-menu-separator" id="tree-ctx-sep-delete"></div>
+        <div class="context-menu-item" id="tree-ctx-delete" onclick="handleTreeContextAction('delete')" style="color: var(--accent-danger);">🗑️ Excluir</div>
+        <div class="context-menu-item" id="tree-ctx-details" onclick="handleTreeContextAction('details')">ℹ️ Propriedades</div>
+    </div>
+
     <!-- Toast Notifications Container -->
     <div id="toast-container" style="position: fixed; bottom: 70px; right: 20px; z-index: 10000; display: flex; flex-direction: column; gap: 10px; pointer-events: none;"></div>
 

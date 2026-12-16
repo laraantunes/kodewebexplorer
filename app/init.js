@@ -397,7 +397,9 @@ async function checkGithubUpdate() {
 }
 
 // --- MODAL NOVO ITEM (PASTA OU ARQUIVO) ---
-function openNewItemModal(type) {
+let newItemTargetParent = null;
+
+function openNewItemModal(type, targetParent = null) {
     const modal = document.getElementById('modal-new-item');
     const title = document.getElementById('new-item-title');
     const label = document.getElementById('new-item-label');
@@ -406,14 +408,17 @@ function openNewItemModal(type) {
 
     if (!modal) return;
 
+    newItemTargetParent = (typeof targetParent === 'string') ? targetParent : null;
+    const destLabel = newItemTargetParent !== null ? (newItemTargetParent === '' ? '/' : '/' + newItemTargetParent) : null;
+
     if (type === 'folder') {
         title.innerText = '📁 Criar Nova Pasta';
-        label.innerText = 'Nome do Diretório (será criado na pasta atual)';
+        label.innerText = destLabel ? `Nome do Diretório (em ${destLabel})` : 'Nome do Diretório (será criado na pasta atual)';
         input.placeholder = 'ex: imagens';
         hiddenType.value = 'folder';
     } else {
         title.innerText = '📄 Criar Novo Arquivo';
-        label.innerText = 'Nome e extensão do arquivo de texto ou código';
+        label.innerText = destLabel ? `Nome e extensão do arquivo (em ${destLabel})` : 'Nome e extensão do arquivo de texto ou código';
         input.placeholder = 'ex: script.js ou notas.txt';
         hiddenType.value = 'file';
     }
@@ -430,14 +435,19 @@ async function submitNewItem(event) {
 
     if (!name) return;
 
+    const parentPath = newItemTargetParent !== null ? newItemTargetParent : AppState.currentPath;
     const action = type === 'folder' ? 'create_folder' : 'create_file';
-    const res = await apiPost('files', { action: action, parent: AppState.currentPath, name: name });
+    const res = await apiPost('files', { action: action, parent: parentPath, name: name });
 
     if (res.success) {
+        newItemTargetParent = null;
         showToast(res.message, "success");
         closeModal('modal-new-item');
         loadCurrentFolder();
-        loadTreeRoot(); // Atualizar árvore de pastas
+        await loadTreeRoot(); // Atualizar árvore de pastas
+        if (parentPath !== '' && typeof expandTreePath === 'function') {
+            await expandTreePath(parentPath, false);
+        }
     }
 }
 
@@ -507,8 +517,9 @@ window.createDestTreeNode = (folder) => {
 let selectedDestPath = '';
 
 // --- MODAL DE DESTINO PARA MOVER / COPIAR ---
-async function openDestinationModal(actionType) {
+async function openDestinationModal(actionType, overrideItems = null) {
     targetActionForDestination = actionType;
+    const itemsToProcess = Array.isArray(overrideItems) && overrideItems.length ? overrideItems : [...AppState.selectedItems];
     const modal = document.getElementById('modal-destination');
     const title = document.getElementById('dest-modal-title');
     const treeDiv = document.getElementById('destination-tree-container');
@@ -540,13 +551,25 @@ async function openDestinationModal(actionType) {
         // Atribuir o handler ao botão de confirmar
         const btnConf = document.getElementById('confirm-dest-btn');
         btnConf.onclick = async () => {
-            const resAction = await apiPost('files', { action: targetActionForDestination, items: AppState.selectedItems, destination: selectedDestPath });
+            const resAction = await apiPost('files', { action: targetActionForDestination, items: itemsToProcess, destination: selectedDestPath });
             if (resAction.success) {
                 showToast(resAction.message, "success");
                 closeModal('modal-destination');
                 AppState.selectedItems = [];
+                if (targetActionForDestination === 'move') {
+                    const movedCurrent = itemsToProcess.find(p => AppState.currentPath === p || AppState.currentPath.startsWith(p + '/'));
+                    if (movedCurrent) {
+                        const base = basename(movedCurrent);
+                        const newBase = selectedDestPath ? `${selectedDestPath}/${base}` : base;
+                        AppState.currentPath = newBase + AppState.currentPath.slice(movedCurrent.length);
+                    }
+                }
                 loadCurrentFolder();
+                if (typeof loadTreeRoot === 'function') loadTreeRoot();
+                if (typeof loadFavorites === 'function') loadFavorites();
                 if (typeof updateDetailsPanel === 'function') updateDetailsPanel();
+            } else {
+                showToast(resAction.error || 'Erro ao executar operação.', "error");
             }
         };
     }

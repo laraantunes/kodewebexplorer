@@ -185,8 +185,10 @@ function copyDetailPath() {
 // --- TAMANHO DA PASTA (sob demanda) ---
 const folderSizeCache = {};
 
-function folderSizeText(r) {
-    return `${r.size_formatted} · ${r.files} arquivo(s), ${r.dirs} pasta(s)` + (r.partial ? ' (parcial)' : '');
+function folderSizeSubText(r) {
+    const files = Number(r.files || 0).toLocaleString('pt-BR');
+    const dirs = Number(r.dirs || 0).toLocaleString('pt-BR');
+    return `${files} arquivo(s), ${dirs} pasta(s)` + (r.partial ? ' (parcial)' : '');
 }
 
 function renderFolderSize(el, path) {
@@ -194,18 +196,6 @@ function renderFolderSize(el, path) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'kwx-size-btn';
-    if (cached) {
-        const span = document.createElement('span');
-        span.textContent = folderSizeText(cached);
-        if (cached.partial) span.title = 'A contagem parou no limite de tempo ou em pastas sem permissão de leitura';
-        el.innerHTML = '';
-        el.append(span);
-        btn.textContent = '↻';
-        btn.title = 'Calcular de novo';
-    } else {
-        if (el.textContent) el.append(document.createTextNode(' · '));
-        btn.textContent = 'Calcular tamanho';
-    }
     btn.onclick = async (e) => {
         e.stopPropagation();
         btn.disabled = true;
@@ -218,7 +208,32 @@ function renderFolderSize(el, path) {
         }
         updateDetailsPanel(); // só redesenha; se a seleção mudou, mostra o item novo
     };
-    el.append(btn);
+
+    if (cached) {
+        const wrap = document.createElement('span');
+        wrap.className = 'kwx-size-wrap';
+
+        const main = document.createElement('span');
+        main.className = 'kwx-size-main';
+        const sizeLabel = document.createElement('span');
+        sizeLabel.textContent = cached.size_formatted;
+        btn.textContent = '↻';
+        btn.title = 'Calcular de novo';
+        main.append(sizeLabel, btn);
+
+        const sub = document.createElement('span');
+        sub.className = 'kwx-size-sub';
+        sub.textContent = folderSizeSubText(cached);
+        if (cached.partial) sub.title = 'A contagem parou no limite de tempo ou em pastas sem permissão de leitura';
+
+        wrap.append(main, sub);
+        el.innerHTML = '';
+        el.append(wrap);
+    } else {
+        if (el.textContent) el.append(document.createTextNode(' · '));
+        btn.textContent = 'Calcular tamanho';
+        el.append(btn);
+    }
 }
 
 // --- PERMISSÕES (CHMOD), só em servidores Linux/macOS ---

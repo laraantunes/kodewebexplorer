@@ -18,7 +18,7 @@ async function loadTreeRoot() {
     const rootNode = document.createElement('li');
     rootNode.className = 'tree-node';
     rootNode.innerHTML = `
-        <div class="tree-item ${AppState.currentPath === '' ? 'active' : ''}" onclick="navigateTo('')" ondragover="handleTreeDragOver(event, this)" ondragleave="handleTreeDragLeave(event, this)" ondrop="handleTreeDrop(event, '', this)">
+        <div class="tree-item ${AppState.currentPath === '' ? 'active' : ''}" onclick="navigateTo('')" oncontextmenu="showTreeContextMenu(event, '')" ondragover="handleTreeDragOver(event, this)" ondragleave="handleTreeDragLeave(event, this)" ondrop="handleTreeDrop(event, '', this)">
             <span class="tree-icon" style="color: #00ff88;">🏠</span>
             <span>Raiz</span>
         </div>
@@ -42,7 +42,7 @@ function createTreeNode(folder) {
     const safeId = 'tree-sub-' + folder.path.replace(/[^a-zA-Z0-9]/g, '_');
     
     li.innerHTML = `
-        <div class="tree-item" data-item-path="${escapeHTML(folder.path)}" onclick="handleTreeItemClick(event, ${jsArg(folder.path)}, ${hasChildren})" ondragover="handleTreeDragOver(event, this)" ondragleave="handleTreeDragLeave(event, this)" ondrop="handleTreeDrop(event, ${jsArg(folder.path)}, this)">
+        <div class="tree-item" data-item-path="${escapeHTML(folder.path)}" onclick="handleTreeItemClick(event, ${jsArg(folder.path)}, ${hasChildren})" oncontextmenu="showTreeContextMenu(event, ${jsArg(folder.path)})" ondragover="handleTreeDragOver(event, this)" ondragleave="handleTreeDragLeave(event, this)" ondrop="handleTreeDrop(event, ${jsArg(folder.path)}, this)">
             <span class="tree-toggle ${hasChildren ? 'has-child' : ''}" onclick="handleToggleClick(event, ${jsArg(folder.path)})">${toggleIcon}</span>
             <span class="tree-icon">📂</span>
             <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHTML(folder.name)}</span>
@@ -233,6 +233,8 @@ async function handleTreeDrop(event, destPath, el) {
 
 // --- PASTAS FAVORITAS (fixadas no topo da barra lateral, salvas no servidor) ---
 let favoriteFolders = [];
+let favContextPath = null;
+let draggedFavPath = null;
 
 async function loadFavorites() {
     const res = await apiPost('options', { action: 'favorites', op: 'list' });
@@ -258,31 +260,435 @@ async function toggleFavorite(path) {
     }
 }
 
+async function setFavoriteAlias(path, alias) {
+    const cleanAlias = String(alias ?? '').trim();
+    const res = await apiPost('options', { action: 'favorites', op: 'rename', path, alias: cleanAlias });
+    if (res && res.success) {
+        favoriteFolders = res.favorites;
+        renderFavorites();
+        showToast(cleanAlias ? 'Alias atualizado.' : 'Alias removido.', 'success');
+    } else {
+        showToast((res && res.error) || 'Erro ao atualizar alias.', 'error');
+    }
+}
+
+async function reorderFavorites(order) {
+    const res = await apiPost('options', { action: 'favorites', op: 'reorder', order });
+    if (res && res.success) {
+        favoriteFolders = res.favorites;
+        renderFavorites();
+    } else {
+        showToast((res && res.error) || 'Erro ao reordenar favoritas.', 'error');
+        loadFavorites();
+    }
+}
+
+async function moveFavorite(path, delta) {
+    const idx = favoriteFolders.findIndex(f => f.path === path);
+    if (idx === -1) return;
+    const targetIdx = idx + delta;
+    if (targetIdx < 0 || targetIdx >= favoriteFolders.length) return;
+    const updated = [...favoriteFolders];
+    const [moved] = updated.splice(idx, 1);
+    updated.splice(targetIdx, 0, moved);
+    favoriteFolders = updated;
+    renderFavorites();
+    await reorderFavorites(updated.map(f => f.path));
+}
+
+function hideFavoriteContextMenu() {
+    const menu = document.getElementById('fav-context-menu');
+    if (menu) menu.classList.remove('active');
+    favContextPath = null;
+}
+
+function showFavoriteContextMenu(event, fav, idx) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    const fileMenu = document.getElementById('file-context-menu');
+    if (fileMenu) fileMenu.classList.remove('active');
+    hideTreeContextMenu();
+
+    const menu = document.getElementById('fav-context-menu');
+    if (!menu) return;
+
+    favContextPath = fav.path;
+
+    const btnOpen = document.getElementById('fav-ctx-open');
+    if (btnOpen) btnOpen.style.display = fav.exists ? '' : 'none';
+
+    const btnAlias = document.getElementById('fav-ctx-alias');
+    if (btnAlias) btnAlias.textContent = fav.alias ? '✏️ Editar alias...' : '✏️ Definir alias...';
+
+    const btnClearAlias = document.getElementById('fav-ctx-clear-alias');
+    if (btnClearAlias) btnClearAlias.style.display = fav.alias ? '' : 'none';
+
+    const canMoveUp = idx > 0;
+    const canMoveDown = idx < favoriteFolders.length - 1;
+    const btnUp = document.getElementById('fav-ctx-up');
+    const btnDown = document.getElementById('fav-ctx-down');
+    const sepMove = document.getElementById('fav-ctx-sep-move');
+    if (btnUp) btnUp.style.display = canMoveUp ? '' : 'none';
+    if (btnDown) btnDown.style.display = canMoveDown ? '' : 'none';
+    if (sepMove) sepMove.style.display = (canMoveUp || canMoveDown) ? '' : 'none';
+
+    menu.style.left = event.clientX + 'px';
+    menu.style.top = event.clientY + 'px';
+    menu.classList.add('active');
+
+    const rect = menu.getBoundingClientRect();
+    let x = event.clientX;
+    let y = event.clientY;
+    if (x + rect.width > window.innerWidth - 8) x = Math.max(8, window.innerWidth - rect.width - 8);
+    if (y + rect.height > window.innerHeight - 8) y = Math.max(8, window.innerHeight - rect.height - 8);
+    menu.style.left = x + 'px';
+    menu.style.top = y + 'px';
+}
+
+async function handleFavoriteContextAction(action) {
+    const path = favContextPath;
+    hideFavoriteContextMenu();
+    if (path === null || path === undefined) return;
+    const fav = favoriteFolders.find(f => f.path === path);
+    if (!fav) return;
+
+    switch (action) {
+        case 'open':
+            if (!fav.exists) return showToast('Esta pasta não existe mais.', 'warning');
+            navigateTo(fav.path);
+            if (isPhoneLayout() && typeof closeMobileDrawers === 'function') closeMobileDrawers();
+            break;
+        case 'alias': {
+            const label = await AppDialog.prompt(
+                `Alias para "${fav.name}" na barra lateral (deixe em branco para usar o nome original):`,
+                fav.alias || '',
+                fav.alias ? 'Editar Alias' : 'Definir Alias'
+            );
+            if (label === null) return;
+            await setFavoriteAlias(fav.path, label);
+            break;
+        }
+        case 'clear_alias':
+            await setFavoriteAlias(fav.path, '');
+            break;
+        case 'move_up':
+            await moveFavorite(fav.path, -1);
+            break;
+        case 'move_down':
+            await moveFavorite(fav.path, 1);
+            break;
+        case 'remove':
+            await toggleFavorite(fav.path);
+            break;
+    }
+}
+
+document.addEventListener('click', (e) => {
+    const favMenu = document.getElementById('fav-context-menu');
+    if (favMenu && favMenu.classList.contains('active') && !favMenu.contains(e.target)) {
+        hideFavoriteContextMenu();
+    }
+    const treeMenu = document.getElementById('tree-context-menu');
+    if (treeMenu && treeMenu.classList.contains('active') && !treeMenu.contains(e.target)) {
+        hideTreeContextMenu();
+    }
+});
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        hideFavoriteContextMenu();
+        hideTreeContextMenu();
+    }
+});
+
+// --- MENU DE CONTEXTO DAS PASTAS DA BARRA LATERAL ---
+let treeContextPath = null;
+
+function hideTreeContextMenu() {
+    const menu = document.getElementById('tree-context-menu');
+    if (menu) menu.classList.remove('active');
+    treeContextPath = null;
+}
+
+function showTreeContextMenu(event, path) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    const fileMenu = document.getElementById('file-context-menu');
+    if (fileMenu) fileMenu.classList.remove('active');
+    hideFavoriteContextMenu();
+
+    const menu = document.getElementById('tree-context-menu');
+    if (!menu) return;
+
+    treeContextPath = path;
+    const isRoot = path === '';
+
+    ['tree-ctx-rename', 'tree-ctx-copy', 'tree-ctx-move', 'tree-ctx-delete'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = isRoot ? 'none' : '';
+    });
+
+    menu.style.left = event.clientX + 'px';
+    menu.style.top = event.clientY + 'px';
+    menu.classList.add('active');
+
+    const rect = menu.getBoundingClientRect();
+    let x = event.clientX;
+    let y = event.clientY;
+    if (x + rect.width > window.innerWidth - 8) x = Math.max(8, window.innerWidth - rect.width - 8);
+    if (y + rect.height > window.innerHeight - 8) y = Math.max(8, window.innerHeight - rect.height - 8);
+    menu.style.left = x + 'px';
+    menu.style.top = y + 'px';
+}
+
+async function handleTreeContextAction(action) {
+    const path = treeContextPath;
+    hideTreeContextMenu();
+    if (path === null || path === undefined) return;
+
+    const isRoot = path === '';
+    const folderName = isRoot ? 'Raiz' : path.split('/').pop();
+
+    switch (action) {
+        case 'new_folder':
+            openNewItemModal('folder', path);
+            break;
+
+        case 'new_file':
+            openNewItemModal('file', path);
+            break;
+
+        case 'rename': {
+            if (isRoot) return showToast('Ação não permitida na pasta raiz.', 'error');
+            const newName = await AppDialog.prompt('Digite o novo nome para a pasta:', folderName, 'Renomear Pasta');
+            if (newName && newName.trim() !== '' && newName.trim() !== folderName) {
+                const res = await apiPost('files', { action: 'rename', path, new_name: newName.trim() });
+                if (res && res.success) {
+                    showToast(res.message, 'success');
+                    if (AppState.currentPath === path || AppState.currentPath.startsWith(path + '/')) {
+                        AppState.currentPath = res.new_path + AppState.currentPath.slice(path.length);
+                    }
+                    loadCurrentFolder();
+                    loadTreeRoot();
+                    loadFavorites();
+                } else {
+                    showToast((res && res.error) || 'Erro ao renomear pasta.', 'error');
+                }
+            }
+            break;
+        }
+
+        case 'copy_path': {
+            const displayPath = isRoot ? '/' : ('/' + path);
+            if (typeof copyTextToClipboard === 'function') {
+                copyTextToClipboard(displayPath, 'Caminho copiado para a área de transferência');
+            }
+            break;
+        }
+
+        case 'copy':
+            if (isRoot) return showToast('Ação não permitida na pasta raiz.', 'error');
+            openDestinationModal('copy', [path]);
+            break;
+
+        case 'move':
+            if (isRoot) return showToast('Ação não permitida na pasta raiz.', 'error');
+            openDestinationModal('move', [path]);
+            break;
+
+        case 'get_link': {
+            const baseUrlLink = window.location.origin + window.location.pathname.replace('index.php', '');
+            const cleanBaseLink = baseUrlLink.endsWith('/') ? baseUrlLink : baseUrlLink + '/';
+            const appUrl = cleanBaseLink + 'index.php?dir=' + encodeURIComponent(path);
+
+            const wantsPublic = await AppDialog.confirm(
+                'Qual tipo de link deseja gerar?\n\n- Público: para compartilhar com outras pessoas (com validade, senha e permissão de download).\n- App: link direto no explorador, só para quem tem acesso.',
+                'Gerar Link',
+                'Público',
+                'App'
+            );
+            if (wantsPublic === null) return;
+            if (wantsPublic) {
+                openSharesModal({ path, name: folderName, isDir: true });
+                return;
+            }
+            if (typeof copyTextToClipboard === 'function') {
+                copyTextToClipboard(appUrl, 'Link gerado e copiado para a área de transferência!');
+            }
+            break;
+        }
+
+        case 'download': {
+            showToast(`Iniciando download de "${folderName}" em .zip...`, 'info');
+            const dlUrl = `api/download.php?items=${encodeURIComponent(JSON.stringify([path]))}`;
+            window.location.href = dlUrl;
+            break;
+        }
+
+        case 'terminal': {
+            const termPath = isRoot ? '/' : path;
+            if (typeof openTerminalModal === 'function') {
+                openTerminalModal(termPath);
+            }
+            break;
+        }
+
+        case 'delete': {
+            if (isRoot) return showToast('Ação não permitida na pasta raiz.', 'error');
+            const ok = await AppDialog.confirm(
+                `Mover a pasta "${folderName}" para a Lixeira?\nÉ possível restaurar pela Lixeira por 30 dias.`,
+                'Excluir Pasta',
+                'Mover para a Lixeira',
+                'Cancelar'
+            );
+            if (!ok) return;
+            const res = await apiPost('files', { action: 'delete', items: [path] });
+            if (res && res.success) {
+                const trashIds = res.trash_ids || [];
+                showToast(
+                    res.message,
+                    res.failed && res.failed.length ? 'warning' : 'success',
+                    7000,
+                    trashIds.length ? { label: 'Desfazer', onClick: () => restoreFromTrash(trashIds) } : null
+                );
+                if (AppState.currentPath === path || AppState.currentPath.startsWith(path + '/')) {
+                    const parent = path.includes('/') ? path.split('/').slice(0, -1).join('/') : '';
+                    AppState.currentPath = parent;
+                }
+                AppState.selectedItems = [];
+                loadCurrentFolder();
+                loadTreeRoot();
+                loadFavorites();
+                if (typeof updateDetailsPanel === 'function') updateDetailsPanel();
+            } else {
+                showToast((res && res.error) || 'Não foi possível excluir a pasta.', 'error');
+            }
+            break;
+        }
+
+        case 'details': {
+            if (AppState.currentPath !== path) {
+                await navigateTo(path);
+            } else {
+                AppState.selectedItems = [];
+                if (typeof renderCurrentFolder === 'function') renderCurrentFolder();
+                if (typeof updateDetailsPanel === 'function') updateDetailsPanel();
+            }
+            if (isPhoneLayout()) {
+                toggleMobileDrawer('right');
+            } else {
+                const pRight = document.getElementById('panel-right');
+                const rRight = document.getElementById('resizer-right');
+                if (pRight && pRight.style.display === 'none') {
+                    pRight.style.display = 'flex';
+                    if (rRight) rRight.style.display = 'block';
+                    const btnToggle = document.getElementById('btn-toggle-props');
+                    if (btnToggle) btnToggle.classList.add('active');
+                }
+            }
+            break;
+        }
+    }
+}
+
+function clearFavoriteDragStyles() {
+    document.querySelectorAll('#kwx-favorites-list .kwx-fav-item').forEach(el => {
+        el.classList.remove('dragging', 'drag-over-top', 'drag-over-bottom');
+    });
+}
+
 function renderFavorites() {
     const box = document.getElementById('kwx-favorites');
     const list = document.getElementById('kwx-favorites-list');
     if (!box || !list) return;
     box.style.display = favoriteFolders.length ? '' : 'none';
     list.innerHTML = '';
-    favoriteFolders.forEach(fav => {
+    favoriteFolders.forEach((fav, idx) => {
         const li = document.createElement('li');
         li.className = 'kwx-fav-item' + (fav.path === AppState.currentPath ? ' active' : '') + (fav.exists ? '' : ' missing');
-        li.title = fav.exists ? (fav.path || '/') : 'Esta pasta não existe mais';
+        li.draggable = favoriteFolders.length > 1;
+        if (!fav.exists) {
+            li.title = 'Esta pasta não existe mais';
+        } else if (fav.alias) {
+            li.title = `${fav.alias} — ${fav.path || '/'}`;
+        } else {
+            li.title = fav.path || '/';
+        }
+
         const name = document.createElement('span');
         name.className = 'kwx-fav-name';
-        name.textContent = '📁 ' + fav.name;
+        name.textContent = '📁 ' + (fav.label || fav.alias || fav.name);
+
         const rm = document.createElement('button');
         rm.type = 'button';
         rm.className = 'kwx-fav-remove';
         rm.title = 'Remover das favoritas';
         rm.textContent = '✕';
         rm.onclick = (e) => { e.stopPropagation(); toggleFavorite(fav.path); };
+
         li.append(name, rm);
         li.onclick = () => {
             if (!fav.exists) return showToast('Esta pasta não existe mais.', 'warning');
             navigateTo(fav.path);
             if (isPhoneLayout() && typeof closeMobileDrawers === 'function') closeMobileDrawers();
         };
+        li.oncontextmenu = (e) => showFavoriteContextMenu(e, fav, idx);
+
+        // Drag & Drop para reordenar pastas favoritadas
+        li.addEventListener('dragstart', (e) => {
+            hideFavoriteContextMenu();
+            draggedFavPath = fav.path;
+            li.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/kwx-fav', fav.path);
+            e.dataTransfer.setData('internal_move', 'true');
+        });
+
+        li.addEventListener('dragover', (e) => {
+            if (draggedFavPath === null || draggedFavPath === fav.path) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            const rect = li.getBoundingClientRect();
+            const isTop = (e.clientY - rect.top) < rect.height / 2;
+            li.classList.toggle('drag-over-top', isTop);
+            li.classList.toggle('drag-over-bottom', !isTop);
+        });
+
+        li.addEventListener('dragleave', () => {
+            li.classList.remove('drag-over-top', 'drag-over-bottom');
+        });
+
+        li.addEventListener('drop', async (e) => {
+            if (draggedFavPath === null || draggedFavPath === fav.path) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const rect = li.getBoundingClientRect();
+            const insertBefore = (e.clientY - rect.top) < rect.height / 2;
+            const fromIdx = favoriteFolders.findIndex(f => f.path === draggedFavPath);
+            let toIdx = favoriteFolders.findIndex(f => f.path === fav.path);
+            draggedFavPath = null;
+            clearFavoriteDragStyles();
+            if (fromIdx === -1 || toIdx === -1) return;
+
+            const updated = [...favoriteFolders];
+            const [moved] = updated.splice(fromIdx, 1);
+            if (fromIdx < toIdx) toIdx--;
+            if (!insertBefore) toIdx++;
+            updated.splice(toIdx, 0, moved);
+
+            if (updated.every((item, i) => item.path === favoriteFolders[i].path)) return;
+            favoriteFolders = updated;
+            renderFavorites();
+            await reorderFavorites(updated.map(f => f.path));
+        });
+
+        li.addEventListener('dragend', () => {
+            draggedFavPath = null;
+            clearFavoriteDragStyles();
+        });
+
         list.append(li);
     });
 }

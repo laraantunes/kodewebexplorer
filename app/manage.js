@@ -34,7 +34,7 @@ async function loadTrashList() {
             </div>
             <div class="kwx-manage-actions">
                 <button type="button" onclick="restoreFromTrash([${jsArg(it.id)}])">Restaurar</button>
-                <button type="button" class="is-danger" onclick="purgeFromTrash(${jsArg(it.id)}, ${jsArg(it.name)})">Excluir de vez</button>
+                <button type="button" class="is-danger" onclick="purgeFromTrash(${jsArg(it.id)}, ${jsArg(it.name)})">Excluir completamente</button>
             </div>
         </div>`).join('');
 }
@@ -52,7 +52,7 @@ async function restoreFromTrash(ids) {
 }
 
 async function purgeFromTrash(id, name) {
-    const ok = await AppDialog.confirm(`Excluir "${name}" de vez?\nNão é possível desfazer.`, 'Excluir de vez', 'Excluir de vez', 'Cancelar');
+    const ok = await AppDialog.confirm(`Excluir "${name}" completamente?\nNão é possível desfazer.`, 'Excluir completamente', 'Excluir completamente', 'Cancelar');
     if (!ok) return;
     const res = await apiPost('trash', { action: 'purge', ids: [id] });
     showToast(res.success ? res.message : (res.error || 'Falha ao excluir.'), res.success ? 'success' : 'error');

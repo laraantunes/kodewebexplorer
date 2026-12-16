@@ -26,27 +26,114 @@ try {
             $favFile = $rootDir . '/data/favorites.json';
             $all = is_file($favFile) ? (json_decode((string)@file_get_contents($favFile), true) ?: []) : [];
             $key = str_replace('\\', '/', WORKSPACE_ROOT);
-            $list = array_values(array_filter($all[$key] ?? [], 'is_string'));
-            $op = $_POST['op'] ?? 'list';
-            if ($op === 'add' || $op === 'remove') {
-                $path = trim(str_replace('\\', '/', (string)($_POST['path'] ?? '')), '/');
-                if ($op === 'add') {
-                    if (!is_dir(get_absolute_path($path))) throw new Exception("Pasta não encontrada.");
-                    if (!in_array($path, $list, true)) $list[] = $path;
+
+            // Normaliza entradas (aceita formato legado string ou objeto {path, alias})
+            $list = [];
+            $seen = [];
+            foreach ((array)($all[$key] ?? []) as $entry) {
+                if (is_string($entry)) {
+                    $p = trim(str_replace('\\', '/', $entry), '/');
+                    $alias = '';
+                } elseif (is_array($entry) && isset($entry['path']) && is_string($entry['path'])) {
+                    $p = trim(str_replace('\\', '/', $entry['path']), '/');
+                    $alias = trim(str_replace(["\r", "\n"], ' ', (string)($entry['alias'] ?? '')));
                 } else {
-                    $list = array_values(array_filter($list, fn($p) => $p !== $path));
+                    continue;
                 }
-                $all[$key] = $list;
-                if (@file_put_contents($favFile, json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX) === false) {
-                    throw new Exception("Falha ao salvar as favoritas.");
+                if (isset($seen[$p])) continue;
+                $seen[$p] = true;
+                $list[] = ['path' => $p, 'alias' => $alias];
+            }
+
+            $op = $_POST['op'] ?? 'list';
+            $changed = false;
+
+            if ($op === 'add') {
+                $path = trim(str_replace('\\', '/', (string)($_POST['path'] ?? '')), '/');
+                $alias = trim(str_replace(["\r", "\n"], ' ', (string)($_POST['alias'] ?? '')));
+                if (function_exists('mb_substr')) $alias = mb_substr($alias, 0, 80);
+                else $alias = substr($alias, 0, 80);
+
+                if (!is_dir(get_absolute_path($path))) throw new Exception("Pasta não encontrada.");
+                if (!isset($seen[$path])) {
+                    $list[] = ['path' => $path, 'alias' => $alias];
+                    $changed = true;
                 }
+            } elseif ($op === 'remove') {
+                $path = trim(str_replace('\\', '/', (string)($_POST['path'] ?? '')), '/');
+                $list = array_values(array_filter($list, fn($item) => $item['path'] !== $path));
+                $changed = true;
+            } elseif ($op === 'rename') {
+                $path = trim(str_replace('\\', '/', (string)($_POST['path'] ?? '')), '/');
+                $alias = trim(str_replace(["\r", "\n"], ' ', (string)($_POST['alias'] ?? '')));
+                if (function_exists('mb_substr')) $alias = mb_substr($alias, 0, 80);
+                else $alias = substr($alias, 0, 80);
+
+                $found = false;
+                foreach ($list as &$item) {
+                    if ($item['path'] === $path) {
+                        $item['alias'] = $alias;
+                        $found = true;
+                        break;
+                    }
+                }
+                unset($item);
+                if (!$found) throw new Exception("Pasta favorita não encontrada.");
+                $changed = true;
+            } elseif ($op === 'reorder') {
+                $rawOrder = $_POST['order'] ?? '';
+                $order = is_array($rawOrder) ? $rawOrder : json_decode((string)$rawOrder, true);
+                if (!is_array($order)) throw new Exception("Ordem inválida.");
+
+                $byPath = [];
+                foreach ($list as $item) {
+                    $byPath[$item['path']] = $item;
+                }
+                $newList = [];
+                $used = [];
+                foreach ($order as $rawPath) {
+                    if (!is_string($rawPath)) continue;
+                    $p = trim(str_replace('\\', '/', $rawPath), '/');
+                    if (isset($byPath[$p]) && !isset($used[$p])) {
+                        $newList[] = $byPath[$p];
+                        $used[$p] = true;
+                    }
+                }
+                foreach ($list as $item) {
+                    if (!isset($used[$item['path']])) {
+                        $newList[] = $item;
+                    }
+                }
+                $list = $newList;
+                $changed = true;
             } elseif ($op !== 'list') {
                 throw new Exception("Operação inválida.");
             }
+
+            if ($changed) {
+                $all[$key] = array_map(function ($item) {
+                    return $item['alias'] !== ''
+                        ? ['path' => $item['path'], 'alias' => $item['alias']]
+                        : ['path' => $item['path']];
+                }, $list);
+                if (@file_put_contents($favFile, json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX) === false) {
+                    throw new Exception("Falha ao salvar as favoritas.");
+                }
+            }
+
             $out = [];
-            foreach ($list as $p) {
+            foreach ($list as $item) {
+                $p = $item['path'];
+                $defaultName = $p === '' ? basename(WORKSPACE_ROOT) : basename($p);
+                $alias = $item['alias'];
                 try { $exists = is_dir(get_absolute_path($p)); } catch (Exception $e) { $exists = false; }
-                $out[] = ['path' => $p, 'name' => $p === '' ? basename(WORKSPACE_ROOT) : basename($p), 'exists' => $exists];
+                $out[] = [
+                    'path' => $p,
+                    'name' => $defaultName,
+                    'alias' => $alias,
+                    'label' => $alias !== '' ? $alias : $defaultName,
+                    'exists' => $exists
+                ];
             }
             echo json_encode(['success' => true, 'favorites' => $out]);
             break;

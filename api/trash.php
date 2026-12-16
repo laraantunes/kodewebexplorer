@@ -41,7 +41,7 @@ try {
             $ids = json_decode($_POST['ids'] ?? '[]', true) ?: [];
             $done = 0;
             foreach ($ids as $id) if (trash_purge($id)) $done++;
-            echo json_encode(['success' => true, 'message' => "$done item(ns) excluído(s) de vez."]);
+            echo json_encode(['success' => true, 'message' => "$done item(ns) excluído(s) completamente."]);
             break;
 
         case 'empty':
