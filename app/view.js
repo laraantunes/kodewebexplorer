@@ -744,6 +744,116 @@ function uploadFileWithProgress(formData, id) {
     });
 }
 
+// --- UPLOAD EM PARTES (arquivos grandes, com retomada) ---
+// Arquivos acima de 5 MB vão em partes de até 5 MB. O servidor guarda o que já chegou,
+// então uma falha de rede (ou fechar a página) continua de onde parou no próximo envio
+// do mesmo arquivo para o mesmo lugar.
+const CHUNK_THRESHOLD = 5 * 1024 * 1024;
+
+// Identificador estável do upload: mesmo arquivo + mesmo destino = mesmo id
+function chunkUploadId(file, basePath, relPath) {
+    const key = [basePath, relPath, file.name, file.size, file.lastModified].join('|');
+    let hex = '';
+    for (let seed = 1; seed <= 4; seed++) {
+        let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+        for (let i = 0; i < key.length; i++) {
+            const ch = key.charCodeAt(i);
+            h1 = Math.imul(h1 ^ ch, 2654435761);
+            h2 = Math.imul(h2 ^ ch, 1597334677);
+        }
+        h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+        hex += (h1 >>> 0).toString(16).padStart(8, '0');
+    }
+    return hex; // 32 caracteres hex
+}
+
+function sendChunk(uploadId, offset, total, blob, onProgress) {
+    return new Promise((resolve) => {
+        const xhr = new XMLHttpRequest();
+        const qs = `action=chunk_put&upload_id=${uploadId}&offset=${offset}&total=${total}`;
+        xhr.open('POST', 'api/chunked.php?' + qs, true);
+        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+        xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded); };
+        xhr.onload = () => {
+            try { resolve(JSON.parse(xhr.responseText)); }
+            catch (e) { resolve({ success: false, network: true, error: `HTTP ${xhr.status}` }); }
+        };
+        xhr.onerror = () => resolve({ success: false, network: true, error: 'Falha de rede' });
+        xhr.send(blob);
+    });
+}
+
+async function uploadInChunks(file, basePath, relPath, id) {
+    const uploadId = chunkUploadId(file, basePath, relPath);
+    const total = file.size;
+    const status = await apiPost('chunked', { action: 'chunk_status', upload_id: uploadId });
+    if (!status || !status.success) return { success: false, resumable: true, error: (status && status.error) || 'Erro' };
+
+    const chunkSize = status.chunk_size;
+    let offset = Math.min(status.received, total);
+    let failures = 0;
+    const pct = (n) => `${Math.floor((n / total) * 100)}%`;
+    if (offset > 0) updateUploadItemUI(id, `Retomando ${pct(offset)}`);
+
+    while (offset < total) {
+        const end = Math.min(offset + chunkSize, total);
+        const res = await sendChunk(uploadId, offset, total, file.slice(offset, end, 'application/octet-stream'),
+            (loaded) => updateUploadItemUI(id, pct(offset + loaded)));
+        if (res.success) {
+            offset = res.received;
+            failures = 0;
+            updateUploadItemUI(id, pct(offset));
+        } else if (res.mismatch) {
+            offset = Math.min(res.received, total); // o servidor diz de onde seguir
+        } else if (res.network && failures < 4) {
+            failures++;
+            updateUploadItemUI(id, `Tentando de novo (${failures})...`);
+            await new Promise(r => setTimeout(r, 1000 * Math.pow(2, failures - 1)));
+        } else {
+            return { success: false, resumable: !!res.network, error: res.error || 'Erro' };
+        }
+    }
+
+    updateUploadItemUI(id, 'Finalizando...');
+    const done = await apiPost('chunked', {
+        action: 'chunk_finish', upload_id: uploadId, total: String(total),
+        target_path_b64: utf8ToBase64(basePath), relative_path_b64: utf8ToBase64(relPath)
+    });
+    // Se o destino recusou (nome inválido etc.), descarta a parte guardada
+    if (!done.success && !/^HTTP|fetch|network/i.test(done.error || '')) {
+        apiPost('chunked', { action: 'chunk_cancel', upload_id: uploadId });
+        return done;
+    }
+    return done.success ? done : { ...done, resumable: true };
+}
+
+// Falha de rede num upload em partes: o que já foi enviado fica no servidor e o botão continua dali
+function showUploadRetry(id, error, file, basePath, relPath) {
+    const statusEl = document.getElementById(`up-status-${id}`);
+    if (!statusEl) return;
+    statusEl.className = 'upload-status error';
+    statusEl.innerHTML = '';
+    statusEl.append(document.createTextNode((error || 'Erro') + ' '));
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'upload-retry-btn';
+    btn.textContent = 'Retomar';
+    btn.onclick = async () => {
+        btn.remove();
+        updateUploadItemUI(id, 'Retomando...');
+        completedUploads--;
+        updateUploadCounts();
+        const res = await uploadInChunks(file, basePath, relPath, id);
+        if (res.success) updateUploadItemUI(id, 'Concluído');
+        else if (res.resumable) showUploadRetry(id, res.error, file, basePath, relPath);
+        else updateUploadItemUI(id, res.error || 'Erro', true);
+        completedUploads++;
+        updateUploadCounts();
+        if (res.success) loadCurrentFolder();
+    };
+    statusEl.append(btn);
+}
+
 async function performFileUpload(fileList, relativePaths = null, destinationPath = null) {
     showUploadManager();
     const basePath = destinationPath !== null ? destinationPath : AppState.currentPath;
@@ -760,17 +870,23 @@ async function performFileUpload(fileList, relativePaths = null, destinationPath
         createUploadItemUI(id, relPath);
         updateUploadCounts();
         
-        const formData = new FormData();
-        formData.append('action', 'upload_file');
-        formData.append('target_path_b64', utf8ToBase64(basePath));
-        formData.append('relative_path_b64', utf8ToBase64(relPath));
-        const safeBlob = file.slice(0, file.size, 'application/octet-stream');
-        formData.append('file', safeBlob, 'upload.bin');
-        
-        const res = await uploadFileWithProgress(formData, id);
+        let res;
+        if (file.size > CHUNK_THRESHOLD) {
+            res = await uploadInChunks(file, basePath, relPath, id);
+        } else {
+            const formData = new FormData();
+            formData.append('action', 'upload_file');
+            formData.append('target_path_b64', utf8ToBase64(basePath));
+            formData.append('relative_path_b64', utf8ToBase64(relPath));
+            const safeBlob = file.slice(0, file.size, 'application/octet-stream');
+            formData.append('file', safeBlob, 'upload.bin');
+            res = await uploadFileWithProgress(formData, id);
+        }
         
         if (res.success) {
             updateUploadItemUI(id, 'Concluído');
+        } else if (res.resumable) {
+            showUploadRetry(id, res.error, file, basePath, relPath);
         } else {
             updateUploadItemUI(id, res.error || 'Erro', true);
         }

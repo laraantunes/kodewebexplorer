@@ -1390,6 +1390,17 @@ body {
 .upload-status.success { color: var(--accent-success); }
 .upload-status.error { color: var(--accent-danger); }
 .upload-status.uploading { color: var(--accent); }
+.upload-retry-btn {
+    margin-left: 6px;
+    padding: 2px 8px;
+    font-size: 11px;
+    border-radius: 4px;
+    border: 1px solid var(--accent);
+    background: transparent;
+    color: var(--accent);
+    cursor: pointer;
+}
+.upload-retry-btn:hover { background: var(--accent); color: #fff; }
 
 .mobile-upload-fab {
     display: none;

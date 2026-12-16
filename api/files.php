@@ -381,14 +381,3 @@ try {
 }
 
 // Funções utilitárias locais de decodificação e exclusão/cópia recursiva
-function get_decoded_param($b64Key, $plainKey, $default = '') {
-    $b64 = $_POST[$b64Key] ?? $_GET[$b64Key] ?? null;
-    if ($b64 !== null) {
-        $decoded = base64_decode($b64, true);
-        if ($decoded === false) {
-            throw new Exception("Parâmetro codificado inválido ($b64Key).");
-        }
-        return $decoded;
-    }
-    return $_POST[$plainKey] ?? $_GET[$plainKey] ?? $default;
-}
