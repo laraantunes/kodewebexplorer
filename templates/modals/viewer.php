@@ -19,6 +19,10 @@
             <div id="ace-editor-wrapper" style="width: 100%; height: 100%; display: none; flex: 1; flex-direction: column;">
                 <div class="viewer-top-toolbar" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
                     <span style="font-size: 12px; color: var(--text-muted);">Sintaxe: <span id="ace-mode-label">Texto</span></span>
+                    <div id="md-toggle" class="md-toggle" style="display: none;">
+                        <button type="button" data-md-mode="preview" onclick="setMarkdownMode('preview')">👁️ Prévia</button>
+                        <button type="button" data-md-mode="code" onclick="setMarkdownMode('code')">✏️ Código</button>
+                    </div>
                     <div class="editor-mobile-actions" style="display: none; gap: 5px;">
                         <button class="btn-action" id="viewer-save-btn-mobile" onclick="saveAceEditorContent()" style="background: var(--accent-success); color: #000; font-weight: 700; padding: 4px 8px; font-size: 11px;">
                             💾 Salvar
@@ -26,6 +30,7 @@
                         <button class="btn-action" onclick="downloadCurrentViewerFile()" style="padding: 4px 8px; font-size: 11px;">📥 Download</button>
                     </div>
                 </div>
+                <div id="md-preview" class="md-preview" style="display: none;"></div>
                 <div id="ace-editor-container"></div>
             </div>
 

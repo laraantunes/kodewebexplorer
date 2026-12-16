@@ -46,6 +46,7 @@ async function openFileViewer(relPath, fallbackName = '') {
     if (videoWrap) videoWrap.style.display = 'none';
     document.getElementById('pdf-viewer-frame').style.display = 'none';
     document.getElementById('unsupported-wrapper').style.display = 'none';
+    resetMarkdownPreview();
 
     if (saveBtn) saveBtn.style.display = 'none';
     const mobileSaveBtn = document.getElementById('viewer-save-btn-mobile');
@@ -217,8 +218,10 @@ async function openFileViewer(relPath, fallbackName = '') {
     }
 
     // CATEGORIA 5: CÓDIGO FONTE E ARQUIVOS TXT (EDITOR ACE COM TEMA DRACULA E SALVAMENTO)
-    const textExts = ['php', 'js', 'html', 'css', 'sql', 'py', 'json', 'xml', 'md', 'txt', 'env', 'ini', 'log', 'sh', 'bat', 'yml', 'yaml', 'gitignore', 'htaccess'];
-    if (textExts.includes(ext) || ext === '') {
+    const textExts = ['php', 'js', 'html', 'css', 'sql', 'py', 'json', 'xml', 'md', 'txt', 'env', 'ini', 'log', 'sh', 'bat', 'yml', 'yaml', 'gitignore', 'htaccess',
+        'markdown', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'vue', 'svelte', 'htm', 'scss', 'sass', 'less', 'java', 'kt', 'c', 'h', 'cpp', 'hpp', 'cc', 'cs', 'go', 'rs',
+        'rb', 'swift', 'dart', 'lua', 'pl', 'r', 'ps1', 'toml', 'csv', 'tsv', 'conf', 'cfg', 'dockerfile', 'twig', 'tpl', 'vb', 'gradle', 'properties', 'editorconfig', 'lock', 'svgz'];
+    if (textExts.includes(ext) || ext === '' || !filename.includes('.')) {
         const aceWrap = document.getElementById('ace-editor-wrapper');
         aceWrap.style.display = 'flex';
         
@@ -262,11 +265,19 @@ async function openFileViewer(relPath, fallbackName = '') {
             });
         }
 
-        const mode = getAceMode(ext);
+        const mode = getAceMode(ext, filename);
         document.getElementById('ace-mode-label').innerText = mode.toUpperCase();
-        aceEditorInstance.session.setMode(`ace/mode/${mode}`);
-        aceEditorInstance.setValue(fileContent || '', -1);
-        aceEditorInstance.setReadOnly(isPublic);
+        if (aceEditorInstance) {
+            aceEditorInstance.session.setMode(`ace/mode/${mode}`);
+            aceEditorInstance.setValue(fileContent || '', -1);
+            aceEditorInstance.setReadOnly(isPublic);
+        }
+        // Markdown abre na prévia formatada; o botão Código volta para o editor
+        if (ext === 'md' || ext === 'markdown') {
+            markdownSource = fileContent || '';
+            document.getElementById('md-toggle').style.display = 'inline-flex';
+            setMarkdownMode(aceEditorInstance ? (localStorage.getItem('kw_md_mode') || 'preview') : 'preview');
+        }
         return;
     }
 
@@ -279,18 +290,122 @@ function renderExcelSheet(worksheet, containerEl) {
     containerEl.innerHTML = htmlTable.replace("<table", "<table class='spreadsheet-table'");
 }
 
-function getAceMode(ext) {
-    if (['php'].includes(ext)) return 'php';
-    if (['js', 'json'].includes(ext)) return 'javascript';
-    if (['html', 'htm'].includes(ext)) return 'html';
-    if (['css'].includes(ext)) return 'css';
-    if (['sql'].includes(ext)) return 'sql';
-    if (['py'].includes(ext)) return 'python';
-    if (['md'].includes(ext)) return 'markdown';
-    if (['xml'].includes(ext)) return 'xml';
-    if (['sh'].includes(ext)) return 'sh';
-    if (['yml', 'yaml'].includes(ext)) return 'yaml';
-    return 'text';
+const ACE_MODES = {
+    php: 'php', twig: 'twig', tpl: 'smarty',
+    js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'jsx', ts: 'typescript', tsx: 'tsx',
+    json: 'json', lock: 'json',
+    html: 'html', htm: 'html', vue: 'html', svelte: 'html', xml: 'xml', svgz: 'xml',
+    css: 'css', scss: 'scss', sass: 'sass', less: 'less',
+    sql: 'sql', py: 'python', md: 'markdown', markdown: 'markdown',
+    sh: 'sh', env: 'sh', bat: 'batchfile', ps1: 'powershell',
+    yml: 'yaml', yaml: 'yaml', toml: 'toml', ini: 'ini', conf: 'ini', cfg: 'ini', properties: 'properties', editorconfig: 'ini',
+    java: 'java', kt: 'kotlin', gradle: 'groovy', c: 'c_cpp', h: 'c_cpp', cpp: 'c_cpp', hpp: 'c_cpp', cc: 'c_cpp',
+    cs: 'csharp', vb: 'vbscript', go: 'golang', rs: 'rust', rb: 'ruby', swift: 'swift', dart: 'dart', lua: 'lua',
+    pl: 'perl', r: 'r', dockerfile: 'dockerfile', htaccess: 'apache_conf', gitignore: 'gitignore', csv: 'text', tsv: 'text'
+};
+
+function getAceMode(ext, filename = '') {
+    const name = (filename || '').toLowerCase();
+    if (name === 'dockerfile' || name.startsWith('dockerfile.')) return 'dockerfile';
+    if (name === 'makefile') return 'makefile';
+    if (name.endsWith('.blade.php')) return 'php_laravel_blade';
+    return ACE_MODES[ext] || 'text';
+}
+
+// --- PRÉVIA DE MARKDOWN (marked + DOMPurify, carregados só quando um .md é aberto) ---
+let markdownSource = '';
+const scriptLoads = {};
+
+function loadScriptOnce(src) {
+    if (!scriptLoads[src]) {
+        scriptLoads[src] = new Promise((resolve, reject) => {
+            const el = document.createElement('script');
+            el.src = src;
+            el.onload = resolve;
+            el.onerror = () => { delete scriptLoads[src]; reject(new Error('Falha ao carregar ' + src)); };
+            document.head.appendChild(el);
+        });
+    }
+    return scriptLoads[src];
+}
+
+function resetMarkdownPreview() {
+    const toggle = document.getElementById('md-toggle');
+    const preview = document.getElementById('md-preview');
+    const ace = document.getElementById('ace-editor-container');
+    if (toggle) toggle.style.display = 'none';
+    if (preview) { preview.style.display = 'none'; preview.innerHTML = ''; }
+    if (ace) ace.style.display = '';
+}
+
+// Caminho de um link/imagem relativo ao .md aberto (ex.: "img/a.png" ao lado do arquivo)
+function resolveRelativeToViewer(ref) {
+    const base = currentViewerFilePath.split('/').slice(0, -1);
+    for (const part of ref.split('/')) {
+        if (part === '' || part === '.') continue;
+        if (part === '..') { if (!base.length) return null; base.pop(); }
+        else base.push(part);
+    }
+    return base.join('/');
+}
+
+async function renderMarkdownPreview() {
+    const preview = document.getElementById('md-preview');
+    preview.innerHTML = '<div class="md-loading">Carregando prévia...</div>';
+    try {
+        await loadScriptOnce('https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js');
+        await loadScriptOnce('https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js');
+    } catch (e) {
+        preview.innerHTML = '';
+        preview.append(document.createTextNode('Não foi possível carregar a prévia: ' + e.message));
+        return;
+    }
+    const html = marked.parse(markdownSource, { gfm: true, breaks: false });
+    // Sem scripts, iframes, formulários ou estilos: só o conteúdo do texto
+    preview.innerHTML = DOMPurify.sanitize(html, {
+        FORBID_TAGS: ['style', 'form', 'input', 'button', 'textarea', 'select', 'iframe', 'object', 'embed'],
+        FORBID_ATTR: ['style']
+    });
+    const isExternal = (u) => /^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(u);
+    preview.querySelectorAll('img[src]').forEach(img => {
+        const src = img.getAttribute('src');
+        if (!isExternal(src)) {
+            const rel = resolveRelativeToViewer(decodeURIComponent(src.split(/[?#]/)[0]));
+            if (rel !== null) img.src = getServeUrl(rel);
+        }
+        img.loading = 'lazy';
+    });
+    preview.querySelectorAll('a[href]').forEach(a => {
+        const href = a.getAttribute('href');
+        if (href.startsWith('#')) return;
+        if (!isExternal(href) && typeof PUBLIC_SHARE_CODE === 'undefined' && typeof openFileViewer === 'function') {
+            // Link para outro arquivo do servidor: abre no visualizador
+            const rel = resolveRelativeToViewer(decodeURIComponent(href.split(/[?#]/)[0]));
+            if (rel !== null) {
+                a.addEventListener('click', (e) => { e.preventDefault(); openFileViewer(rel); });
+                return;
+            }
+        }
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+    });
+}
+
+function setMarkdownMode(mode) {
+    const preview = document.getElementById('md-preview');
+    const ace = document.getElementById('ace-editor-container');
+    if (mode === 'preview') {
+        if (aceEditorInstance) markdownSource = aceEditorInstance.getValue(); // mostra o texto editado
+        ace.style.display = 'none';
+        preview.style.display = 'block';
+        renderMarkdownPreview();
+    } else {
+        preview.style.display = 'none';
+        ace.style.display = '';
+        if (aceEditorInstance) { aceEditorInstance.resize(); aceEditorInstance.focus(); }
+    }
+    document.querySelectorAll('#md-toggle button').forEach(b => b.classList.toggle('active', b.dataset.mdMode === mode));
+    try { localStorage.setItem('kw_md_mode', mode); } catch (e) {}
 }
 
 async function saveAceEditorContent() {
