@@ -57,7 +57,7 @@ async function handleTreeItemClick(event, relPath, hasChildren) {
     event.stopPropagation();
     if (typeof AppState !== 'undefined') AppState.focusedPanel = 'tree';
     navigateTo(relPath);
-    if (window.innerWidth <= 768) {
+    if (isPhoneLayout()) {
         closeMobileDrawers();
     }
     if (hasChildren) {
@@ -281,7 +281,7 @@ function renderFavorites() {
         li.onclick = () => {
             if (!fav.exists) return showToast('Esta pasta não existe mais.', 'warning');
             navigateTo(fav.path);
-            if (window.innerWidth <= 768 && typeof closeMobileDrawers === 'function') closeMobileDrawers();
+            if (isPhoneLayout() && typeof closeMobileDrawers === 'function') closeMobileDrawers();
         };
         list.append(li);
     });

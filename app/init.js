@@ -16,7 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Restore Details Panel state
-    if (window.innerWidth > 768) {
+    if (!isPhoneLayout()) {
         const savedDetailsState = localStorage.getItem('kw_explorer_details_open');
         const pRight = document.getElementById('panel-right');
         const rRight = document.getElementById('resizer-right');

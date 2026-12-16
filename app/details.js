@@ -129,7 +129,7 @@ function formatBytesJs(bytes) {
 }
 
 function closePropertiesPanel() {
-    if (window.innerWidth <= 768) {
+    if (isPhoneLayout()) {
         if (typeof closeMobileDrawers === 'function') closeMobileDrawers();
     } else {
         const pRight = document.getElementById('panel-right');
@@ -142,7 +142,7 @@ function closePropertiesPanel() {
 }
 
 function togglePropertiesPanel() {
-    if (window.innerWidth <= 768) {
+    if (isPhoneLayout()) {
         if (typeof toggleMobileDrawer === 'function') toggleMobileDrawer('right');
     } else {
         const pRight = document.getElementById('panel-right');

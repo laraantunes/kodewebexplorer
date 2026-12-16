@@ -1,5 +1,11 @@
 // app/state.js - Gerenciamento Central de Estado e Toasts do KodeWeb Explorer
 
+// Layout de celular: em pé, e também deitado (largo mas baixo). Mesmo critério do CSS e do Crayon.
+const PHONE_LAYOUT_QUERY = '(max-width: 768px), (max-width: 1100px) and (max-height: 560px)';
+function isPhoneLayout() {
+    return window.matchMedia(PHONE_LAYOUT_QUERY).matches;
+}
+
 // Argumento de JS seguro dentro de um atributo onclick="...": vira uma string JSON escapada para HTML
 function jsArg(value) {
     return escapeHTML(JSON.stringify(String(value ?? '')));

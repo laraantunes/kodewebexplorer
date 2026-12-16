@@ -597,7 +597,7 @@ async function handleAction(actionType) {
             break;
 
         case 'details':
-            if (window.innerWidth <= 768) {
+            if (isPhoneLayout()) {
                 toggleMobileDrawer('right');
             } else {
                 const pRight = document.getElementById('panel-right');
@@ -679,7 +679,7 @@ function hideUploadManager() {
     manager.classList.remove('mobile-active');
     manager.classList.remove('minimized');
     
-    if (window.innerWidth <= 768) {
+    if (isPhoneLayout()) {
         if (totalUploads > completedUploads) {
             fab.style.display = 'flex';
         } else {
@@ -698,7 +698,7 @@ function showUploadManager() {
     manager.style.display = 'flex';
     manager.classList.remove('minimized');
     
-    if (window.innerWidth <= 768) {
+    if (isPhoneLayout()) {
         manager.classList.add('mobile-active');
         fab.style.display = 'none';
     }
@@ -923,7 +923,7 @@ async function performFileUpload(fileList, relativePaths = null, destinationPath
     
     // Hide mobile fab if done and panel is not open
     const manager = document.getElementById('upload-manager');
-    if (window.innerWidth <= 768 && !manager.classList.contains('mobile-active')) {
+    if (isPhoneLayout() && !manager.classList.contains('mobile-active')) {
         document.getElementById('mobile-upload-fab').style.display = 'none';
     }
 }
