@@ -190,6 +190,33 @@ try {
             }
             break;
 
+        // Tamanho total de uma pasta, calculado só quando pedido (pode demorar em pastas grandes)
+        case 'folder_size':
+            $abs = get_absolute_path($_POST['path'] ?? '');
+            if (!is_dir($abs)) throw new Exception("Pasta não encontrada.");
+            $bytes = 0; $files = 0; $dirs = 0; $partial = false;
+            $deadline = microtime(true) + 15;
+            $stack = [$abs];
+            while ($stack) {
+                if (microtime(true) > $deadline) { $partial = true; break; }
+                $dir = array_pop($stack);
+                $h = @opendir($dir);
+                if (!$h) { $partial = true; continue; }
+                while (($name = readdir($h)) !== false) {
+                    if ($name === '.' || $name === '..') continue;
+                    $full = $dir . '/' . $name;
+                    if (is_link($full)) continue; // não segue atalhos (evita contar duas vezes ou sair da pasta)
+                    if (is_dir($full)) { $dirs++; $stack[] = $full; }
+                    else { $files++; $bytes += (int)@filesize($full); }
+                }
+                closedir($h);
+            }
+            echo json_encode([
+                'success' => true, 'bytes' => $bytes, 'size_formatted' => format_size($bytes),
+                'files' => $files, 'dirs' => $dirs, 'partial' => $partial
+            ]);
+            break;
+
         case 'rename':
             $path = $_POST['path'] ?? '';
             $newName = trim($_POST['new_name'] ?? '');

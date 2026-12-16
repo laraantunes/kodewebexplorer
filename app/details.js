@@ -29,6 +29,7 @@ function updateDetailsPanel() {
         
         typeVal.innerText = 'Diretório / Pasta';
         sizeVal.innerText = `${list.length} item(ns) nesta pasta`;
+        renderFolderSize(sizeVal, AppState.currentPath);
         dateVal.innerText = 'Em tempo real';
         permsVal.innerText = '0755';
         pathVal.innerText = AppState.currentPath === '' ? '/' : ('/' + AppState.currentPath);
@@ -58,7 +59,8 @@ function updateDetailsPanel() {
         }
         
         typeVal.innerText = item.is_dir ? 'Pasta' : (item.ext ? `Arquivo .${item.ext.toUpperCase()}` : 'Arquivo Básico');
-        sizeVal.innerText = item.is_dir ? '-' : item.size_formatted;
+        sizeVal.innerText = item.is_dir ? '' : item.size_formatted;
+        if (item.is_dir) renderFolderSize(sizeVal, item.path);
         dateVal.innerText = item.modified || '-';
         permsVal.innerText = item.perms || '-';
         pathVal.innerText = '/' + item.path;
@@ -170,4 +172,43 @@ function copyDetailPath() {
             showToast('Não é possível copiar múltiplos caminhos de uma vez', 'warning');
         }
     }
+}
+
+// --- TAMANHO DA PASTA (sob demanda) ---
+const folderSizeCache = {};
+
+function folderSizeText(r) {
+    return `${r.size_formatted} · ${r.files} arquivo(s), ${r.dirs} pasta(s)` + (r.partial ? ' (parcial)' : '');
+}
+
+function renderFolderSize(el, path) {
+    const cached = folderSizeCache[path];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'kwx-size-btn';
+    if (cached) {
+        const span = document.createElement('span');
+        span.textContent = folderSizeText(cached);
+        if (cached.partial) span.title = 'A contagem parou no limite de tempo ou em pastas sem permissão de leitura';
+        el.innerHTML = '';
+        el.append(span);
+        btn.textContent = '↻';
+        btn.title = 'Calcular de novo';
+    } else {
+        if (el.textContent) el.append(document.createTextNode(' · '));
+        btn.textContent = 'Calcular tamanho';
+    }
+    btn.onclick = async (e) => {
+        e.stopPropagation();
+        btn.disabled = true;
+        btn.textContent = 'Calculando...';
+        const res = await apiPost('files', { action: 'folder_size', path });
+        if (res && res.success) {
+            folderSizeCache[path] = res;
+        } else {
+            showToast((res && res.error) || 'Erro ao calcular o tamanho.', 'error');
+        }
+        updateDetailsPanel(); // só redesenha; se a seleção mudou, mostra o item novo
+    };
+    el.append(btn);
 }
