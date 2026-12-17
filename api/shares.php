@@ -12,8 +12,11 @@ try {
     switch ($action) {
         case 'list':
             $items = [];
+            $current = share_base(['root' => null], WORKSPACE_ROOT);
             foreach (shares_load() as $hash => $s) {
-                $abs = get_absolute_path($s['path']);
+                $base = share_base($s, WORKSPACE_ROOT);
+                $other = strcasecmp($base, $current) !== 0;
+                $abs = $other ? $base . ($s['path'] === '' ? '' : '/' . $s['path']) : get_absolute_path($s['path']);
                 $items[] = [
                     'code' => $hash,
                     'path' => $s['path'],
@@ -27,6 +30,8 @@ try {
                     'allow_download' => $s['allow_download'],
                     'allow_zip' => $s['allow_zip'],
                     'hits' => $s['hits'],
+                    // Link of another workspace: shown with its folder name
+                    'workspace' => $other ? (basename($base) ?: $base) : '',
                 ];
             }
             usort($items, fn($a, $b) => ($a['expired'] <=> $b['expired']) ?: strcmp($a['name'], $b['name']));
@@ -43,6 +48,7 @@ try {
             $code = bin2hex(random_bytes(12));
             $shares[$code] = [
                 'path' => $rel,
+                'root' => share_base(['root' => null], WORKSPACE_ROOT),
                 'created' => time(),
                 'expires' => share_expiry_from_days($_POST['days'] ?? 7),
                 'password' => $password !== '' ? password_hash($password, PASSWORD_DEFAULT) : null,

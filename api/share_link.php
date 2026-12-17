@@ -10,15 +10,16 @@ try {
     if (!file_exists($abs)) throw new Exception('Item não encontrado.');
     $path = get_relative_path($abs);
 
+    $root = share_base(['root' => null], WORKSPACE_ROOT);
     $shares = shares_load();
     foreach ($shares as $hash => $s) {
-        if ($s['path'] === $path && !share_expired($s) && empty($s['password'])) {
+        if ($s['path'] === $path && strcasecmp(share_base($s, WORKSPACE_ROOT), $root) === 0 && !share_expired($s) && empty($s['password'])) {
             echo json_encode(['success' => true, 'hash' => $hash, 'path' => $path]);
             exit;
         }
     }
     $hash = bin2hex(random_bytes(12));
-    $shares[$hash] = ['path' => $path, 'created' => time(), 'expires' => null, 'password' => null, 'allow_download' => true, 'allow_zip' => true, 'hits' => 0];
+    $shares[$hash] = ['path' => $path, 'root' => $root, 'created' => time(), 'expires' => null, 'password' => null, 'allow_download' => true, 'allow_zip' => true, 'hits' => 0];
     if (!shares_save($shares)) throw new Exception('Falha ao salvar o link de compartilhamento. Verifique permissões da pasta data.');
     echo json_encode(['success' => true, 'hash' => $hash, 'path' => $path]);
 } catch (Exception $e) {

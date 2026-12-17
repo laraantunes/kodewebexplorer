@@ -1,6 +1,6 @@
 <!-- 4. MODAL DE OPÇÕES E SOBRE (COM AUTO-UPDATE GITHUB) -->
 <div class="modal-overlay" id="modal-options">
-    <div class="modal-window" style="max-width: 550px;">
+    <div class="modal-window" style="max-width: 680px;">
         <div class="modal-header">
             <div class="modal-title">Opções</div>
             <button class="modal-close" onclick="closeModal('modal-options')">✕</button>
@@ -15,19 +15,40 @@
         <div class="modal-body">
             <!-- ABA 1: WORKSPACE E AMBIENTE -->
             <div id="tab-view-workspace">
-                <form onsubmit="saveWorkspaceSettings(event)">
-                    <div style="margin-bottom: 15px;">
-                        <label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #fff;">Pasta Raiz do Ambiente</label>
-                        <input type="text" id="opt-workspace-path" class="form-input" required style="width: 100%; padding: 10px; background: var(--bg-input); color: #fff; border: 1px solid var(--border-color); border-radius: 6px;">
-                        <span style="font-size: 11px; color: var(--accent-success); display: block; margin-top: 4px;">Defina qual pasta será explorada como raiz.</span>
+                <section class="kwx-ws" aria-labelledby="kwx-ws-title">
+                    <div class="kwx-ws-head">
+                        <h3 id="kwx-ws-title" class="kwx-ws-title">Workspaces</h3>
+                        <span class="kwx-ws-count" id="kwx-ws-count"></span>
                     </div>
-                    
-                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 20px;">
+                    <p class="kwx-ws-help">A pasta raiz que o Explorer mostra. Também é possível trocar pelo seletor acima da árvore de pastas. Links compartilhados e itens da Lixeira continuam valendo para a pasta de onde vieram.</p>
+                    <div class="kwx-ws-list" id="kwx-ws-list" role="list">
+                        <div class="kwx-ws-empty">Carregando…</div>
+                    </div>
+
+                    <form class="kwx-ws-add" onsubmit="kwxWsAdd(event)">
+                        <div class="kwx-ws-add-title">Adicionar workspace</div>
+                        <div class="kwx-ws-add-row">
+                            <div class="kwx-ws-field kwx-ws-field-name">
+                                <label for="kwx-ws-name">Nome (opcional)</label>
+                                <input type="text" class="form-input" id="kwx-ws-name" maxlength="60" placeholder="Ex.: Fotos" autocomplete="off">
+                            </div>
+                            <div class="kwx-ws-field kwx-ws-field-path">
+                                <label for="kwx-ws-path">Caminho da pasta no servidor</label>
+                                <input type="text" class="form-input kwx-ws-mono" id="kwx-ws-path" placeholder="<?= htmlspecialchars(str_replace('\\', '/', dirname(dirname(dirname(dirname(__DIR__)))))) ?>/pasta" autocomplete="off" spellcheck="false">
+                            </div>
+                            <button type="submit" class="btn-action kwx-ws-add-btn">Adicionar</button>
+                        </div>
+                        <div class="kwx-ws-msg" id="kwx-ws-msg" role="status">O Explorer confere se a pasta existe e se pode ler antes de guardar. Remover só tira da lista: a pasta e os arquivos continuam no disco.</div>
+                    </form>
+                </section>
+
+                <form onsubmit="saveWorkspaceSettings(event)" style="margin-top: 20px;">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 14px;">
                         <input type="checkbox" id="opt-is-local" style="width: 16px; height: 16px; accent-color: var(--accent);">
                         <label for="opt-is-local" style="cursor: pointer; font-size: 13px;">Ambiente Local (Desenvolvimento e SSL permissivo)</label>
                     </div>
 
-                    <button type="submit" class="btn-action" style="background: var(--accent); color: #fff; width: 100%; justify-content: center; padding: 10px;">Salvar Alterações</button>
+                    <button type="submit" class="btn-action" style="background: var(--accent); color: #fff; width: 100%; justify-content: center; padding: 10px;">Salvar Ambiente</button>
                 </form>
             </div>
 

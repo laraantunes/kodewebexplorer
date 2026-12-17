@@ -1,3 +1,4 @@
+<?php require_once dirname(__DIR__) . '/api/workspaces_lib.php'; ?>
 <!-- Painel Esquerdo (Árvore de Exploração do Servidor) -->
 <aside class="panel" id="panel-left">
     <div class="panel-header">
@@ -9,11 +10,13 @@
         </div>
     </div>
     
-    <div style="padding: 6px 12px; background: rgba(0,0,0,0.2); border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
-        <span id="root-label-display" style="font-size: 11px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 190px;" title="Workspace Ativo">
-            📂 <?= htmlspecialchars(basename($resolved_ws)) ?> (Root)
-        </span>
-        <button onclick="openOptionsModal('workspace')" style="background: transparent; border: none; color: var(--accent); cursor: pointer; font-size: 11px; text-decoration: underline;">Alterar</button>
+    <div class="kwx-ws-switch">
+        <button type="button" class="kwx-ws-switch-btn" id="kwx-ws-switch-btn" onclick="toggleWorkspaceMenu(event)" aria-haspopup="menu" aria-expanded="false" title="Workspace ativo: <?= htmlspecialchars(str_replace('\\', '/', $resolved_ws)) ?>">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" class="kwx-ws-switch-icon"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            <span class="kwx-ws-switch-name" id="kwx-ws-switch-name"><?= htmlspecialchars(kwx_ws_name_for($resolved_ws)) ?></span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="kwx-ws-menu" id="kwx-ws-menu" role="menu" hidden></div>
     </div>
 
     <div class="kwx-favorites" id="kwx-favorites" style="display: none;">

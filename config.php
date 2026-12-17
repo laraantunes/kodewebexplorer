@@ -1,7 +1,7 @@
 <?php
 // config.php - Configurações vitais do KodeWeb Explorer
 
-$app_version = "v2.8.1-ex";
+$app_version = "v2.9.0-ex";
 
 $local = false;
 $env_file = __DIR__ . '/.env';

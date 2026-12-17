@@ -1,6 +1,10 @@
 <?php
 // api/options.php - Gerenciamento do Workspace, Senhas e Auto-Atualização via GitHub
 require_once __DIR__ . '/base.php';
+require_once __DIR__ . '/workspaces_lib.php';
+require_once dirname(__DIR__) . '/shares_lib.php';
+require_once __DIR__ . '/files_helpers.php';
+require_once __DIR__ . '/trash_lib.php';
 
 try {
     switch ($action) {
@@ -139,25 +143,34 @@ try {
             break;
 
         case 'save_settings':
-            // Aspas e quebras de linha quebrariam o .env (ou injetariam outras chaves nele)
-            $raw_path = str_replace('\\', '/', trim(str_replace(['"', "\r", "\n"], '', $_POST['workspace_path'] ?? '')));
-            $new_path = $raw_path === '' ? '' : (rtrim($raw_path, '/') ?: '/');
+            // Only LOCAL_ENV here: the root folder is chosen in the Workspaces list (action "workspaces").
             $is_local = isset($_POST['is_local']) && $_POST['is_local'] == '1' ? '1' : '0';
-            
-            if (empty($new_path)) throw new Exception("O caminho raiz da hospedagem não pode estar em branco.");
-            if (!is_dir($new_path)) throw new Exception("A diretoria '$new_path' não existe no servidor.");
-            
-            $env_content = "LOCAL_ENV=" . $is_local . "\n";
-            $env_content .= "WORKSPACE_PATH=\"" . $new_path . "\"\n";
-            // Mantém as outras chaves do .env (ex.: IDE_URL)
-            foreach (@file($rootDir . '/.env', FILE_IGNORE_NEW_LINES) ?: [] as $line) {
-                if (!preg_match('/^\s*(LOCAL_ENV|WORKSPACE_PATH)\s*=/', $line) && trim($line) !== '') $env_content .= $line . "\n";
+            kwx_env_set_key($rootDir . '/.env', 'LOCAL_ENV', $is_local);
+            echo json_encode(['success' => true, 'message' => "Ambiente atualizado."]);
+            break;
+
+        case 'workspaces':
+            $op = $_POST['op'] ?? 'list';
+            $result = ['success' => true];
+            if ($op === 'add') {
+                $result['path'] = kwx_ws_add($_POST['name'] ?? '', $_POST['path'] ?? '');
+            } elseif ($op === 'remove') {
+                kwx_ws_remove($_POST['path'] ?? '', WORKSPACE_ROOT);
+            } elseif ($op === 'rename') {
+                kwx_ws_rename($_POST['path'] ?? '', $_POST['name'] ?? '');
+            } elseif ($op === 'use') {
+                $value = kwx_ws_use($_POST['path'] ?? '');
+                // Links and Lixeira items from before keep pointing at the workspace they came from
+                shares_stamp_root(WORKSPACE_ROOT);
+                trash_stamp_root(WORKSPACE_ROOT);
+                kwx_env_set_key($rootDir . '/.env', 'WORKSPACE_PATH', $value);
+                unset($_SESSION['terminal_cwd']);
+                $result['reload'] = true;
+            } elseif ($op !== 'list') {
+                throw new Exception("Operação inválida.");
             }
-            if (@file_put_contents($rootDir . '/.env', $env_content) !== false) {
-                echo json_encode(['success' => true, 'message' => "Ambiente e Workspace atualizados com sucesso!"]);
-            } else {
-                throw new Exception("Falha ao salvar as configurações em .env.");
-            }
+            $result['workspaces'] = kwx_ws_list(WORKSPACE_ROOT);
+            echo json_encode($result);
             break;
 
         case 'update_credentials':

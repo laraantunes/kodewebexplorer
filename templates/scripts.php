@@ -8,6 +8,7 @@
 <script src="<?= kwx_asset('app/viewer.js') ?>"></script>
 <script src="<?= kwx_asset('app/init.js') ?>"></script>
 <script src="<?= kwx_asset('app/manage.js') ?>"></script>
+<script src="<?= kwx_asset('app/workspaces.js') ?>"></script>
 
 <script>
 // Registro do Service Worker PWA

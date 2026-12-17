@@ -30,7 +30,7 @@ async function loadTrashList() {
             <span>${it.is_dir ? '📁' : '📄'}</span>
             <div class="kwx-manage-main">
                 <div class="kwx-manage-name" title="${escapeHTML(it.name)}">${escapeHTML(it.name)}</div>
-                <div class="kwx-manage-meta" title="${escapeHTML(it.original)}">De: /${escapeHTML(it.original)} · ${escapeHTML(it.deleted_at)} · ${it.is_dir ? '' : escapeHTML(it.size_formatted) + ' · '}some em ${it.days_left} dia(s)</div>
+                <div class="kwx-manage-meta" title="${escapeHTML(it.original)}">De: ${it.workspace ? escapeHTML(it.workspace) + ' › ' : ''}/${escapeHTML(it.original)} · ${escapeHTML(it.deleted_at)} · ${it.is_dir ? '' : escapeHTML(it.size_formatted) + ' · '}some em ${it.days_left} dia(s)</div>
             </div>
             <div class="kwx-manage-actions">
                 <button type="button" onclick="restoreFromTrash([${jsArg(it.id)}])">Restaurar</button>
@@ -138,7 +138,7 @@ async function loadSharesList() {
             <span>${s.is_dir ? '📁' : '📄'}</span>
             <div class="kwx-manage-main">
                 <div class="kwx-manage-name" title="${escapeHTML(s.path)}">${escapeHTML(s.name)}${badges}</div>
-                <div class="kwx-manage-meta">/${escapeHTML(s.path)} · ${validity} · ${s.hits} acesso(s)</div>
+                <div class="kwx-manage-meta">${s.workspace ? escapeHTML(s.workspace) + ' › ' : ''}/${escapeHTML(s.path)} · ${validity} · ${s.hits} acesso(s)</div>
             </div>
             <div class="kwx-manage-actions">
                 ${s.expired ? '' : `<button type="button" onclick="copyTextToClipboard(publicShareUrl(${jsArg(s.code)}), 'Link copiado!')">Copiar</button>`}

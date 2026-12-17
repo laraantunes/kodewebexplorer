@@ -18,6 +18,8 @@ function shares_load() {
         if (!is_array($v) || !isset($v['path'])) continue;
         $out[$hash] = [
             'path' => (string)$v['path'],
+            // Root folder (workspace) the path is relative to; null = older links, use the current root
+            'root' => isset($v['root']) && is_string($v['root']) && $v['root'] !== '' ? $v['root'] : null,
             'created' => (int)($v['created'] ?? 0),
             'expires' => isset($v['expires']) && $v['expires'] ? (int)$v['expires'] : null,
             'password' => $v['password'] ?? null, // password_hash()
@@ -31,6 +33,31 @@ function shares_load() {
 
 function shares_save($shares) {
     return file_put_contents(shares_file(), json_encode($shares, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX) !== false;
+}
+
+/** Folder the link's path is relative to: its own root, or the current one for older links. */
+function share_base($share, $currentRoot) {
+    $base = rtrim(str_replace('\\', '/', $share['root'] ?? $currentRoot), '/');
+    if ($base === '') return '/';
+    if (preg_match('/^[A-Za-z]:$/', $base)) return $base . '/';
+    return $base;
+}
+
+/**
+ * Older links (without root) get the given root when their item exists there, so switching
+ * workspaces doesn't change what they show. Links whose item isn't there are left as they were.
+ */
+function shares_stamp_root($root) {
+    $base = share_base(['root' => null], $root);
+    $shares = shares_load();
+    $changed = false;
+    foreach ($shares as &$s) {
+        if ($s['root'] !== null) continue;
+        $dir = trim(str_replace('\\', '/', $s['path']), '/');
+        if (file_exists(rtrim($base, '/') . '/' . $dir)) { $s['root'] = $base; $changed = true; }
+    }
+    unset($s);
+    if ($changed) shares_save($shares);
 }
 
 function share_expired($share) {

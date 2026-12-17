@@ -20,6 +20,40 @@ function trash_index_save($index) {
     file_put_contents(trash_dir() . '/index.json', json_encode($index, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
 }
 
+/** Workspace root as stored in the index (forward slashes, keeps "C:/" and "/"). */
+function trash_root_norm($root) {
+    $r = rtrim(str_replace('\\', '/', (string)$root), '/');
+    if ($r === '') return '/';
+    if (preg_match('/^[A-Za-z]:$/', $r)) $r .= '/';
+    return $r;
+}
+
+/** Root of an item: its own, or the current workspace for items deleted before roots were saved. */
+function trash_entry_root($entry) {
+    return trash_root_norm(!empty($entry['root']) ? $entry['root'] : WORKSPACE_ROOT);
+}
+
+function trash_is_current_root($entry) {
+    return strcasecmp(trash_entry_root($entry), trash_root_norm(WORKSPACE_ROOT)) === 0;
+}
+
+/**
+ * Older items (without root) get the given root when the folder they came from exists there,
+ * so switching workspaces doesn't restore them elsewhere.
+ */
+function trash_stamp_root($root) {
+    $base = trash_root_norm($root);
+    $index = trash_index_load();
+    $changed = false;
+    foreach ($index as &$entry) {
+        if (!empty($entry['root'])) continue;
+        $parent = dirname(str_replace('\\', '/', (string)($entry['original'] ?? '')));
+        if ($parent === '.' || $parent === '/' || is_dir(rtrim($base, '/') . '/' . $parent)) { $entry['root'] = $base; $changed = true; }
+    }
+    unset($entry);
+    if ($changed) trash_index_save($index);
+}
+
 function trash_size($path) {
     if (is_file($path)) return (int)@filesize($path);
     $total = 0;
@@ -56,6 +90,7 @@ function trash_item($abs) {
     $index[$id] = [
         'name' => $name,
         'original' => get_relative_path($abs),
+        'root' => trash_root_norm(WORKSPACE_ROOT),
         'is_dir' => $isDir,
         'size' => $size,
         'deleted_at' => time(),
@@ -81,7 +116,18 @@ function trash_restore($id, &$restoredTo) {
     }
     $parentRel = dirname(str_replace('\\', '/', $entry['original']));
     if ($parentRel === '.') $parentRel = '';
-    $parentAbs = get_absolute_path($parentRel);
+    $sameRoot = trash_is_current_root($entry);
+    if ($sameRoot) {
+        $parentAbs = get_absolute_path($parentRel);
+    } else {
+        // Deleted in another workspace: goes back there
+        $base = realpath(trash_entry_root($entry));
+        if ($base === false) return false;
+        foreach (explode('/', $parentRel) as $seg) {
+            if ($seg === '..' || preg_match('/^[.\s]+$/', $seg)) return false;
+        }
+        $parentAbs = rtrim(str_replace('\\', '/', $base), '/') . ($parentRel === '' ? '' : '/' . $parentRel);
+    }
     if (!is_dir($parentAbs)) @mkdir($parentAbs, 0755, true);
     $target = $parentAbs . '/' . $entry['name'];
     if (file_exists($target)) {
@@ -103,7 +149,7 @@ function trash_restore($id, &$restoredTo) {
     @rmdir(trash_dir() . '/' . $id);
     unset($index[$id]);
     trash_index_save($index);
-    $restoredTo = get_relative_path($target);
+    $restoredTo = $sameRoot ? get_relative_path($target) : str_replace('\\', '/', $target);
     return true;
 }
 

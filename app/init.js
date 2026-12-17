@@ -329,9 +329,8 @@ function openOptionsModal(defaultTab = 'workspace') {
     if (!modal) return;
 
     // Carrega dados vigentes
-    const pathInput = document.getElementById('opt-workspace-path');
     const localCheck = document.getElementById('opt-is-local');
-    if (pathInput) pathInput.value = INITIAL_WORKSPACE || '';
+    if (typeof loadWorkspaces === 'function') loadWorkspaces();
     if (localCheck) localCheck.checked = (IS_LOCAL === 1 || IS_LOCAL === true || IS_LOCAL === '1');
 
     switchOptionsTab(defaultTab);
@@ -349,12 +348,13 @@ function switchOptionsTab(tabName) {
 
 async function saveWorkspaceSettings(event) {
     event.preventDefault();
-    const pathVal = document.getElementById('opt-workspace-path').value.trim();
     const isLocalVal = document.getElementById('opt-is-local').checked ? '1' : '0';
 
-    const res = await apiPost('options', { action: 'save_settings', workspace_path: pathVal, is_local: isLocalVal });
-    if (res.success) {
-        showToast("Configurações de Workspace salvas! Recarregando aplicação...", "success");
+    const res = await apiPost('options', { action: 'save_settings', is_local: isLocalVal });
+    if (!res.success) {
+        showToast(res.error || 'Falha ao salvar o ambiente.', 'error');
+    } else {
+        showToast("Ambiente salvo! Recarregando aplicação...", "success");
         setTimeout(() => window.location.reload(), 1200);
     }
 }

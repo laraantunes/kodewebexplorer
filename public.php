@@ -75,7 +75,7 @@ foreach (preg_split('#[\\\\/]+#', (string)($_GET['sub'] ?? '')) as $seg) {
 $sub = implode('/', $segments);
 $dir = trim(str_replace('\\', '/', $share['path']), '/');
 
-$shareRoot = realpath($workspace_root . ($dir === '' ? '' : '/' . $dir));
+$shareRoot = realpath(share_base($share, $workspace_root) . ($dir === '' ? '' : '/' . $dir));
 if ($shareRoot === false) {
     public_fail("O arquivo ou pasta compartilhado não existe mais.");
 }

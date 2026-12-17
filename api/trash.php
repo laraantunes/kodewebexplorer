@@ -14,6 +14,8 @@ try {
                     'id' => $id,
                     'name' => $e['name'],
                     'original' => $e['original'],
+                    // Deleted in another workspace: shown with its folder name (restoring puts it back there)
+                    'workspace' => trash_is_current_root($e) ? '' : (basename(trash_entry_root($e)) ?: trash_entry_root($e)),
                     'is_dir' => !empty($e['is_dir']),
                     'size_formatted' => format_size((int)($e['size'] ?? 0)),
                     'deleted_at' => date('d/m/Y H:i', (int)$e['deleted_at']),
