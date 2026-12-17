@@ -4,7 +4,7 @@
 require_once __DIR__ . '/session.php';
 
 $is_api = defined('IS_API') && IS_API;
-$auth_file = __DIR__ . '/data/auth.enc';
+$auth_file = kwx_data_dir() . '/auth.enc';
 
 // Verifica se a instalação já foi realizada
 if (!file_exists($auth_file)) {

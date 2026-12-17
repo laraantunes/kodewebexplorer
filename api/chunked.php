@@ -28,7 +28,7 @@ function kwx_chunk_size() {
 }
 
 function kwx_uploads_dir() {
-    $dir = dirname(__DIR__) . '/data/uploads';
+    $dir = kwx_data_dir() . '/uploads';
     if (!is_dir($dir)) @mkdir($dir, 0700, true);
     return $dir;
 }

@@ -4,8 +4,7 @@
 const KWX_TRASH_DAYS = 30;
 
 function trash_dir() {
-    global $rootDir;
-    $dir = $rootDir . '/data/trash';
+    $dir = kwx_data_dir() . '/trash';
     if (!is_dir($dir)) @mkdir($dir, 0755, true);
     return $dir;
 }
@@ -76,15 +75,15 @@ function trash_item($abs) {
     $isDir = is_dir($abs) && !is_link($abs);
     $size = $isDir ? trash_size($abs) : (int)@filesize($abs);
     $dest = $slot . '/' . $name;
-    $ok = @rename($abs, $dest);
-    if (!$ok) {
-        // Outro disco (ex.: Docker): copia e apaga a origem
-        $ok = $isDir ? copy_dir($abs, $dest) : @copy($abs, $dest);
-        if ($ok) $ok = delete_dir($abs);
-        if (!$ok) {
+    $removed = @rename($abs, $dest);
+    if (!$removed) {
+        // Outro disco (ex.: Docker ou pasta de dados em outra unidade): copia e apaga a origem
+        if (!($isDir ? copy_dir($abs, $dest) : @copy($abs, $dest))) {
             delete_dir($slot);
             return null;
         }
+        // If part of the source couldn't be removed, the copy stays in the trash: the rest is already gone
+        $removed = delete_dir($abs);
     }
     $index = trash_index_load();
     $index[$id] = [
@@ -96,7 +95,7 @@ function trash_item($abs) {
         'deleted_at' => time(),
     ];
     trash_index_save($index);
-    return $id;
+    return $removed ? $id : null;
 }
 
 function trash_valid_id($id) {

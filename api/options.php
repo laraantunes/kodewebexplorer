@@ -11,8 +11,8 @@ try {
         case 'get_settings':
             $current_workspace = WORKSPACE_ROOT;
             $is_local_checked = false;
-            if (file_exists($rootDir . '/.env')) {
-                $envData = @parse_ini_file($rootDir . '/.env');
+            if (file_exists(kwx_env_file())) {
+                $envData = @parse_ini_file(kwx_env_file());
                 if (isset($envData['LOCAL_ENV']) && $envData['LOCAL_ENV'] == '1') {
                     $is_local_checked = true;
                 }
@@ -27,7 +27,7 @@ try {
 
         // Pastas favoritas, guardadas por workspace em data/favorites.json
         case 'favorites':
-            $favFile = $rootDir . '/data/favorites.json';
+            $favFile = kwx_data_dir() . '/favorites.json';
             $all = is_file($favFile) ? (json_decode((string)@file_get_contents($favFile), true) ?: []) : [];
             $key = str_replace('\\', '/', WORKSPACE_ROOT);
 
@@ -143,9 +143,15 @@ try {
             break;
 
         case 'save_settings':
-            // Only LOCAL_ENV here: the root folder is chosen in the Workspaces list (action "workspaces").
+            // Only LOCAL_ENV and TERMINAL_MODE here: the root folder is chosen in the Workspaces list (action "workspaces").
             $is_local = isset($_POST['is_local']) && $_POST['is_local'] == '1' ? '1' : '0';
-            kwx_env_set_key($rootDir . '/.env', 'LOCAL_ENV', $is_local);
+            kwx_env_set_key(kwx_env_file(), 'LOCAL_ENV', $is_local);
+            if (isset($_POST['terminal_mode']) && !kwx_terminal_locked()) {
+                if (!in_array($_POST['terminal_mode'], ['on', 'local', 'off'], true)) {
+                    throw new Exception("Opção de terminal inválida.");
+                }
+                kwx_env_set_key(kwx_env_file(), 'TERMINAL_MODE', $_POST['terminal_mode']);
+            }
             echo json_encode(['success' => true, 'message' => "Ambiente atualizado."]);
             break;
 
@@ -163,7 +169,7 @@ try {
                 // Links and Lixeira items from before keep pointing at the workspace they came from
                 shares_stamp_root(WORKSPACE_ROOT);
                 trash_stamp_root(WORKSPACE_ROOT);
-                kwx_env_set_key($rootDir . '/.env', 'WORKSPACE_PATH', $value);
+                kwx_env_set_key(kwx_env_file(), 'WORKSPACE_PATH', $value);
                 unset($_SESSION['terminal_cwd']);
                 $result['reload'] = true;
             } elseif ($op !== 'list') {
@@ -184,7 +190,7 @@ try {
             $auth_data = json_encode(['username' => $username, 'password' => $hash]);
             $encrypted = KodeWebEncryption::encrypt($auth_data);
             
-            $auth_file = $rootDir . '/data/auth.enc';
+            $auth_file = kwx_data_dir() . '/auth.enc';
             if (@file_put_contents($auth_file, $encrypted) !== false) {
                 session_regenerate_id(true);
                 $_SESSION['username'] = $username;
@@ -230,7 +236,7 @@ try {
                 throw new Exception("Esta release não tem o .zip do app anexado; nada foi alterado.");
             }
             
-            $tempZip = $rootDir . '/data/update-temp.zip';
+            $tempZip = kwx_data_dir() . '/update-temp.zip';
             
             $ch = curl_init($zipUrl);
             $fp = fopen($tempZip, 'w+');
@@ -273,7 +279,7 @@ try {
             }
 
             // Backup dos arquivos atuais, para desfazer à mão uma versão com problema
-            $backupFile = $rootDir . '/data/backup-' . preg_replace('/[^A-Za-z0-9._-]/', '', $app_version ?? 'old') . '-' . date('Ymd-His') . '.zip';
+            $backupFile = kwx_data_dir() . '/backup-' . preg_replace('/[^A-Za-z0-9._-]/', '', $app_version ?? 'old') . '-' . date('Ymd-His') . '.zip';
             $backup = new ZipArchive;
             if ($backup->open($backupFile, ZipArchive::CREATE) === TRUE) {
                 $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($rootDir, FilesystemIterator::SKIP_DOTS));

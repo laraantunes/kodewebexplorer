@@ -96,7 +96,9 @@ $resolved_ws = realpath($workspace_path) ?: $workspace_path;
         <div class="context-menu-separator"></div>
         <div class="context-menu-item" id="tree-ctx-link" onclick="handleTreeContextAction('get_link')">🔗 Gerar link</div>
         <div class="context-menu-item" id="tree-ctx-download" onclick="handleTreeContextAction('download')">📥 Baixar ZIP</div>
+        <?php if (kwx_terminal_allowed()): ?>
         <div class="context-menu-item" id="tree-ctx-terminal" onclick="handleTreeContextAction('terminal')">💻 Abrir terminal aqui</div>
+        <?php endif; ?>
         <div class="context-menu-separator" id="tree-ctx-sep-delete"></div>
         <div class="context-menu-item" id="tree-ctx-delete" onclick="handleTreeContextAction('delete')" style="color: var(--accent-danger);">🗑️ Excluir</div>
         <div class="context-menu-item" id="tree-ctx-details" onclick="handleTreeContextAction('details')">ℹ️ Propriedades</div>

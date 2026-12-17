@@ -37,7 +37,7 @@ try {
     }
 
     $zipName = 'kodeweb_files_' . date('Y-m-d_His') . '.zip';
-    $tmpZip = $rootDir . '/data/' . $zipName;
+    $tmpZip = kwx_data_dir() . '/' . $zipName;
     
     $zip = new ZipArchive();
     if ($zip->open($tmpZip, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== TRUE) {

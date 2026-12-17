@@ -5,9 +5,7 @@
 const KWX_WS_MAX = 50;
 
 function kwx_ws_file() {
-    $dir = dirname(__DIR__) . '/data';
-    if (!is_dir($dir)) @mkdir($dir, 0755, true);
-    return $dir . '/workspaces.json';
+    return kwx_data_dir() . '/workspaces.json';
 }
 
 /** Forward slashes, no trailing slash (but keeps "C:/" and "/"). */

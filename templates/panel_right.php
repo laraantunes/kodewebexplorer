@@ -44,7 +44,9 @@
             
             <button class="btn-detail" id="detail-btn-share" onclick="handleAction('share')">📤 Compartilhar</button>
             
+            <?php if (kwx_terminal_allowed()): ?>
             <button class="btn-detail" onclick="handleAction('terminal')" style="background: #000; color: #00ff88; border: 1px solid #333;">🖥️ Terminal</button>
+            <?php endif; ?>
             <button class="btn-detail" onclick="handleAction('get_link')">🔗 Gerar Link</button>
             
             <button class="btn-detail" onclick="handleAction('copy')">📋 Copiar para</button>

@@ -26,7 +26,7 @@ O **KodeWeb Explorer** é uma ferramenta focada e extremamente leve para navega�
 1. Faça o download da última *release* na [página de lançamentos](https://github.com/laraantunes/kodewebexplorer/releases) (ou clone o repositório).
 2. Extraia os arquivos no diretório do seu servidor web (ex: Apache, Nginx) que tenha suporte a PHP (recomendado PHP 8.0+).
 3. Acesse o diretório no navegador (ex: `http://localhost/kodeweb-explorer`).
-4. Na primeira execução, crie o seu usuário mestre de acesso.
+4. Na primeira execução, crie o seu usuário mestre de acesso. Fora do próprio servidor (hospedagem, rede local, Docker), a página pede o **código de instalação**, gravado em `data/setup-code.php`: abra o arquivo no servidor e copie o código.
 
 ### Rodando com Docker (Recomendado)
 O KodeWeb Explorer já está preparado para rodar perfeitamente em container Docker:
@@ -41,6 +41,18 @@ O KodeWeb Explorer já está preparado para rodar perfeitamente em container Doc
 ## 🔒 Segurança
 
 Sempre proteja o seu acesso! Como a ferramenta gerencia arquivos do servidor hospedeiro, mantenha sua senha forte e evite expor o KodeWeb Explorer publicamente sem proteções extras caso esteja rodando em um servidor real.
+
+- **Terminal**: em **Opções › Ambiente**, escolha se ele fica ligado em todos os acessos, somente no próprio servidor ou desligado.
+- **Limite de login**: 5 tentativas por endereço a cada 15 minutos. Atrás de um proxy ou túnel no mesmo computador (Tailscale Serve, cloudflared, ngrok), vale o endereço real de quem acessa. Para um proxy em outro endereço, como no Docker, informe `TRUSTED_PROXIES` no `.env`.
+
+## ⚙️ Variáveis de ambiente
+
+São opcionais e definidas no servidor web ou no serviço, não no `.env`:
+
+| Variável | Uso |
+|---|---|
+| `KODEWEB_EXPLORER_DATA_DIR` | Pasta dos dados, fora da pasta do aplicativo. O `.env` e o `.key` também passam a ficar nela. Em uma instalação existente, mova antes o conteúdo de `data/`, o `.env` e o `.key` para a pasta nova. |
+| `KODEWEB_EXPLORER_TERMINAL` | `on`, `local` ou `off`. Tem prioridade sobre as Opções e não pode ser alterada por elas. |
 
 ## 📄 Licença
 

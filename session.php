@@ -1,7 +1,8 @@
 <?php
 // session.php - Gerenciador de sessões e armazenamento seguro do KodeWeb Explorer
 
-$session_path = __DIR__ . '/data/sessions';
+require_once __DIR__ . '/config.php';
+$session_path = kwx_data_dir() . '/sessions';
 
 // Fallback para Docker: se não conseguir escrever na pasta mapeada do Windows
 if (file_exists('/.dockerenv')) {
@@ -9,10 +10,7 @@ if (file_exists('/.dockerenv')) {
 }
 
 if (!is_dir($session_path)) {
-    @mkdir($session_path, 0777, true);
-    if (!file_exists(__DIR__ . '/data/.htaccess')) {
-        @file_put_contents(__DIR__ . '/data/.htaccess', "Require all denied\nDeny from all");
-    }
+    @mkdir($session_path, 0700, true);
 }
 session_save_path($session_path);
 
@@ -22,7 +20,6 @@ ini_set('session.use_strict_mode', '1');
 // Cookie próprio: outros apps no mesmo host (IDE, Lite) não podem compartilhar o mesmo nome
 session_name('KWEXPLORERSESSID');
 
-require_once __DIR__ . '/config.php';
 $is_localhost = (isset($local) && $local) || in_array($_SERVER['HTTP_HOST'] ?? '', ['localhost', '127.0.0.1', '::1']) || in_array($_SERVER['SERVER_NAME'] ?? '', ['localhost', '127.0.0.1', '::1']);
 
 $is_secure = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') || 

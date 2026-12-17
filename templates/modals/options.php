@@ -48,6 +48,19 @@
                         <label for="opt-is-local" style="cursor: pointer; font-size: 13px;">Ambiente Local (Desenvolvimento e SSL permissivo)</label>
                     </div>
 
+                    <?php $kwx_term_mode = kwx_terminal_mode(); ?>
+                    <div style="margin-bottom: 14px;">
+                        <label for="opt-terminal-mode" style="display: block; font-size: 13px; margin-bottom: 4px;">Terminal</label>
+                        <select id="opt-terminal-mode" class="form-input" aria-describedby="opt-terminal-help" <?= kwx_terminal_locked() ? 'disabled' : '' ?> style="width: 100%; padding: 10px; background: var(--bg-input); color: #fff; border: 1px solid var(--border-color); border-radius: 6px;">
+                            <option value="on" <?= $kwx_term_mode === 'on' ? 'selected' : '' ?>>Ligado em todos os acessos</option>
+                            <option value="local" <?= $kwx_term_mode === 'local' ? 'selected' : '' ?>>Somente no próprio servidor (localhost)</option>
+                            <option value="off" <?= $kwx_term_mode === 'off' ? 'selected' : '' ?>>Desligado</option>
+                        </select>
+                        <p id="opt-terminal-help" style="margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: var(--text-muted);"><?= kwx_terminal_locked()
+                            ? 'Definido na configuração do servidor (KODEWEB_EXPLORER_TERMINAL).'
+                            : 'O terminal executa comandos no servidor. Se o Explorer for acessado de fora, prefira "Somente no próprio servidor" ou "Desligado".' ?></p>
+                    </div>
+
                     <button type="submit" class="btn-action" style="background: var(--accent); color: #fff; width: 100%; justify-content: center; padding: 10px;">Salvar Ambiente</button>
                 </form>
             </div>

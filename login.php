@@ -2,7 +2,7 @@
 // login.php - Tela de login responsiva do KodeWeb Explorer
 
 require_once __DIR__ . '/session.php';
-$auth_file = __DIR__ . '/data/auth.enc';
+$auth_file = kwx_data_dir() . '/auth.enc';
 
 if (!file_exists($auth_file)) {
     header("Location: install.php");
@@ -18,39 +18,30 @@ $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_once 'encryption.php';
+    require_once 'request_lib.php';
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
 
-    // Limite contra força bruta: 5 tentativas erradas por IP a cada 15 minutos.
-    $attempts_file = __DIR__ . '/data/login_attempts.json';
-    $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-    $attempts = file_exists($attempts_file) ? (json_decode(file_get_contents($attempts_file), true) ?: []) : [];
-    $now = time();
-    foreach ($attempts as $k => $list) {
-        $attempts[$k] = array_values(array_filter((array)$list, fn($t) => $t > $now - 900));
-        if (!$attempts[$k]) unset($attempts[$k]);
-    }
+    // Limite contra força bruta: 5 tentativas por endereço a cada 15 minutos.
+    $attempt_key = kwx_attempts_key();
 
-    if (count($attempts[$ip] ?? []) >= 5) {
-        $error = 'Muitas tentativas. Aguarde 15 minutos e tente de novo.';
-    } elseif (empty($username) || empty($password)) {
+    if (empty($username) || empty($password)) {
         $error = 'Por favor, preencha todos os campos.';
+    } elseif (!kwx_attempt_allowed($attempt_key)) {
+        $error = 'Muitas tentativas. Aguarde 15 minutos e tente de novo.';
     } else {
         $encData = @file_get_contents($auth_file);
         $decData = KodeWebEncryption::decrypt($encData);
         if ($decData) {
             $authData = json_decode($decData, true);
             if ($authData && hash_equals((string)$authData['username'], (string)$username) && password_verify($password, $authData['password'])) {
-                unset($attempts[$ip]);
-                @file_put_contents($attempts_file, json_encode($attempts));
+                kwx_attempts_clear($attempt_key);
                 session_regenerate_id(true); // id novo depois do login (fixação de sessão)
                 $_SESSION['logged_in'] = true;
                 $_SESSION['username'] = $authData['username'];
                 header("Location: index.php");
                 exit;
             } else {
-                $attempts[$ip][] = $now;
-                @file_put_contents($attempts_file, json_encode($attempts));
                 $error = 'Usuário ou senha incorretos.';
             }
         } else {

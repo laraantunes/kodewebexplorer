@@ -2,6 +2,14 @@
 // api/terminal.php - Execução de comandos do Terminal Web
 require_once __DIR__ . '/base.php';
 
+if (!kwx_terminal_allowed()) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => kwx_terminal_mode() === 'local'
+        ? 'O terminal só está liberado no próprio servidor.'
+        : 'O terminal está desligado.']);
+    exit;
+}
+
 /** Roda o comando com limite de tempo; a saída vai para um arquivo temporário (no Windows ler o pipe trava). */
 function run_with_timeout($cmd, $timeout, &$timedOut) {
     $timedOut = false;

@@ -1,8 +1,10 @@
 <?php
 // shares_lib.php - Links públicos (data/shares.json): validade, senha, permissão de download, acessos
 
+require_once __DIR__ . '/config.php';
+
 function shares_file() {
-    return __DIR__ . '/data/shares.json';
+    return kwx_data_dir() . '/shares.json';
 }
 
 /** Loads the links; old entries ("hash": "path") become the new format. */
@@ -66,7 +68,7 @@ function share_expired($share) {
 
 /** Secret used to sign the "password ok" cookie of a protected link. */
 function shares_secret() {
-    $keyFile = __DIR__ . '/.key';
+    $keyFile = kwx_key_file();
     $key = file_exists($keyFile) ? (string)file_get_contents($keyFile) : '';
     return hash('sha256', 'kwx-share|' . $key);
 }

@@ -13,7 +13,7 @@ $targetDir = str_replace('\\', '/', $resolved_ws);
 // Arquivos recebidos pelo "Compartilhar" do celular vão primeiro para data/inbox (fora do site).
 // Só vão para o workspace depois que a usuária confirma nesta página (com o token CSRF), sem
 // sobrescrever nada: um site de fora não consegue mais gravar arquivos direto no htdocs.
-$inboxRoot = __DIR__ . '/data/inbox';
+$inboxRoot = kwx_data_dir() . '/inbox';
 if (!is_dir($inboxRoot)) @mkdir($inboxRoot, 0755, true);
 
 // Limpa lotes esquecidos com mais de 1 dia

@@ -350,7 +350,11 @@ async function saveWorkspaceSettings(event) {
     event.preventDefault();
     const isLocalVal = document.getElementById('opt-is-local').checked ? '1' : '0';
 
-    const res = await apiPost('options', { action: 'save_settings', is_local: isLocalVal });
+    const payload = { action: 'save_settings', is_local: isLocalVal };
+    const termSelect = document.getElementById('opt-terminal-mode');
+    if (termSelect && !termSelect.disabled) payload.terminal_mode = termSelect.value;
+
+    const res = await apiPost('options', payload);
     if (!res.success) {
         showToast(res.error || 'Falha ao salvar o ambiente.', 'error');
     } else {

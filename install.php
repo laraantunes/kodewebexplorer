@@ -2,7 +2,9 @@
 // install.php - Wizard de Instalação e Configuração do KodeWeb Explorer
 
 require_once __DIR__ . '/session.php';
-$auth_file = __DIR__ . '/data/auth.enc';
+require_once __DIR__ . '/request_lib.php';
+require_once __DIR__ . '/api/workspaces_lib.php';
+$auth_file = kwx_data_dir() . '/auth.enc';
 $is_installed = file_exists($auth_file);
 
 // Depois de instalado esta página não roda mais: usuário e senha mudam em Opções (logado).
@@ -14,6 +16,31 @@ if ($is_installed) {
 $message = '';
 $message_type = ''; // 'success' or 'error'
 
+/**
+ * Setup code, kept in the data folder: only who has access to the server's files can read it.
+ * The file is .php and exits on the first line, so opening its address shows nothing.
+ */
+function kwx_setup_code() {
+    $file = kwx_data_dir() . '/setup-code.php';
+    if (is_file($file) && preg_match('/([A-Z2-9]{4}-[A-Z2-9]{4})/', (string)@file_get_contents($file), $m)) {
+        return $m[1];
+    }
+    $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    $code = '';
+    for ($i = 0; $i < 8; $i++) $code .= ($i === 4 ? '-' : '') . $chars[random_int(0, 31)];
+    $saved = @file_put_contents($file, "<?php exit; ?>\nCodigo de instalacao do KodeWeb Explorer: $code\n", LOCK_EX);
+    return $saved === false ? null : $code;
+}
+
+// Fora do próprio servidor (rede local, túnel, hospedagem) a instalação pede o código: sem isso,
+// quem abrisse esta página primeiro escolheria a senha.
+$needs_code = !kwx_is_local_request();
+$setup_code = $needs_code ? kwx_setup_code() : null;
+if ($needs_code && $setup_code === null) {
+    $message = 'Não foi possível gravar na pasta de dados. Verifique as permissões de gravação (chmod).';
+    $message_type = 'error';
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_once 'encryption.php';
     
@@ -21,19 +48,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = $_POST['password'] ?? '';
     $workspace = trim($_POST['workspace'] ?? '');
     $is_local = isset($_POST['is_local']) ? '1' : '0';
+    $sent_code = preg_replace('/[^A-Z0-9]/', '', strtoupper((string)($_POST['setup_code'] ?? '')));
 
-    if (empty($username) || empty($password)) {
+    if (!kwx_csrf_valid()) {
+        $message = 'Esta página expirou. Preencha os dados de novo.';
+        $message_type = 'error';
+    } elseif ($needs_code && $setup_code === null) {
+        // Message already set above
+    } elseif ($needs_code && !kwx_attempt_allowed(kwx_attempts_key('setup|'))) {
+        $message = 'Muitas tentativas. Aguarde 15 minutos e tente de novo.';
+        $message_type = 'error';
+    } elseif ($needs_code && !hash_equals(str_replace('-', '', $setup_code), $sent_code)) {
+        $message = 'Código de instalação incorreto.';
+        $message_type = 'error';
+    } elseif (empty($username) || empty($password)) {
         $message = 'Usuário e senha são obrigatórios.';
         $message_type = 'error';
     } else {
-        $data_dir = __DIR__ . '/data';
-        if (!is_dir($data_dir)) {
-            mkdir($data_dir, 0755, true);
-        }
-
-        // Proteger a pasta data com .htaccess
-        @file_put_contents($data_dir . '/.htaccess', "Require all denied\nDeny from all");
-
         // Hash da senha com BCRYPT/ARGON2
         $hash = password_hash($password, PASSWORD_DEFAULT);
         $auth_data = json_encode(['username' => $username, 'password' => $hash]);
@@ -46,9 +77,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Por padrão explora a raiz do servidor web (ex: htdocs ou www)
                 $workspace = dirname(__DIR__); 
             }
-            $env_content = "LOCAL_ENV=" . $is_local . "\n";
-            $env_content .= "WORKSPACE_PATH=\"" . str_replace('\\', '/', $workspace) . "\"\n";
-            @file_put_contents(__DIR__ . '/.env', $env_content);
+            try {
+                kwx_env_set_key(kwx_env_file(), 'LOCAL_ENV', $is_local);
+                kwx_env_set_key(kwx_env_file(), 'WORKSPACE_PATH', str_replace('\\', '/', $workspace));
+            } catch (Exception $e) {
+                // Sem o .env o Explorer usa a pasta padrão; é possível ajustar em Opções
+            }
+            @unlink(kwx_data_dir() . '/setup-code.php');
+            kwx_attempts_clear(kwx_attempts_key('setup|'));
             
             // Auto-logar após instalação e redirecionar
             session_regenerate_id(true);
@@ -65,8 +101,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // Ler valor anterior de WORKSPACE_PATH do .env se existir
 $current_workspace = dirname(__DIR__);
-if (file_exists(__DIR__ . '/.env')) {
-    $env = @parse_ini_file(__DIR__ . '/.env');
+if (file_exists(kwx_env_file())) {
+    $env = @parse_ini_file(kwx_env_file());
     if (!empty($env['WORKSPACE_PATH'])) {
         $current_workspace = $env['WORKSPACE_PATH'];
     }
@@ -230,9 +266,17 @@ if (file_exists(__DIR__ . '/.env')) {
         <?php endif; ?>
 
         <form method="POST" action="">
+            <input type="hidden" name="_csrf" value="<?= htmlspecialchars(kwx_csrf_token()) ?>">
+            <?php if ($needs_code): ?>
+            <div class="form-group">
+                <label class="form-label" for="setup_code">Código de instalação</label>
+                <input type="text" class="form-input" id="setup_code" name="setup_code" placeholder="XXXX-XXXX" required autofocus autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="setup_code_hint">
+                <span class="field-hint" id="setup_code_hint">Abra no servidor o arquivo <strong>setup-code.php</strong>, na pasta de dados do Explorer (por padrão, <strong>data</strong>), e copie o código. Pelo navegador do próprio servidor, em localhost, o código não é pedido.</span>
+            </div>
+            <?php endif; ?>
             <div class="form-group">
                 <label class="form-label" for="username">Usuário Administrador</label>
-                <input type="text" class="form-input" id="username" name="username" placeholder="ex: admin" required <?= !$is_installed ? 'autofocus' : '' ?>>
+                <input type="text" class="form-input" id="username" name="username" placeholder="ex: admin" value="<?= htmlspecialchars($_POST['username'] ?? '') ?>" required <?= !$needs_code ? 'autofocus' : '' ?>>
             </div>
             
             <div class="form-group">
@@ -242,15 +286,15 @@ if (file_exists(__DIR__ . '/.env')) {
 
             <div class="form-group">
                 <label class="form-label" for="workspace">Pasta Raiz do Explorer (Hospedagem)</label>
-                <input type="text" class="form-input" id="workspace" name="workspace" value="<?= htmlspecialchars($current_workspace) ?>" required>
+                <input type="text" class="form-input" id="workspace" name="workspace" value="<?= htmlspecialchars($_POST['workspace'] ?? $current_workspace) ?>" required>
                 <span class="field-hint">💡 Por padrão aponta para o servidor raiz para navegação livre entre todos os seus arquivos.</span>
             </div>
             
             <div class="form-group checkbox-group">
                 <?php
                 $is_local_checked = false;
-                if (file_exists(__DIR__ . '/.env')) {
-                    $env = @parse_ini_file(__DIR__ . '/.env');
+                if (file_exists(kwx_env_file())) {
+                    $env = @parse_ini_file(kwx_env_file());
                     if (isset($env['LOCAL_ENV']) && $env['LOCAL_ENV'] == '1') {
                         $is_local_checked = true;
                     }
