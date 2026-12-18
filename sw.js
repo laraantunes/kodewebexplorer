@@ -1,5 +1,5 @@
 // sw.js - Service Worker PWA para o KodeWeb Explorer
-const CACHE_NAME = 'kodeweb-explorer-cache-v1.0.0';
+const CACHE_NAME = 'kodeweb-explorer-cache-v1.1.0';
 const ASSETS = [
     './',
     './index.php',
@@ -39,6 +39,13 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(event.request.url);
     // Não cachear chamadas de API, upload de arquivos ou downloads ZIP
     if (url.pathname.includes('/api/') || event.request.method !== 'GET') {
+        return;
+    }
+    // Shared files, downloads and media (Range requests) go straight to the network:
+    // keeping videos in the cache would fill the disk
+    if (url.searchParams.has('serve') || url.searchParams.has('download') || url.searchParams.has('read_file')
+        || event.request.headers.has('range')
+        || ['video', 'audio'].includes(event.request.destination)) {
         return;
     }
 

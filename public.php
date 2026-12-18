@@ -2,6 +2,7 @@
 // public.php - Página pública para visualização e download de arquivos compartilhados
 require_once('config.php');
 require_once('shares_lib.php');
+require_once('media_lib.php');
 
 $workspace_path = dirname(__DIR__);
 if (isset($env['WORKSPACE_PATH']) && trim($env['WORKSPACE_PATH']) !== '') {
@@ -107,13 +108,11 @@ if (isset($_GET['download'])) {
         public_fail("Quem compartilhou não liberou o download.", 403);
     }
     if (!$isDir) {
-        $mime = mime_content_type($targetPath) ?: 'application/octet-stream';
-        header('Content-Type: ' . $mime);
-        header('Content-Disposition: attachment; filename="' . str_replace(['"', "\r", "\n"], '', basename($targetPath)) . '"; filename*=UTF-8\'\'' . rawurlencode(basename($targetPath)));
-        header('X-Content-Type-Options: nosniff');
-        header('Content-Length: ' . filesize($targetPath));
-        readfile($targetPath);
-        exit;
+        // Range lets an interrupted download pick up where it stopped
+        kwx_send_file($targetPath, @mime_content_type($targetPath) ?: 'application/octet-stream', [
+            'disposition' => 'attachment',
+            'cache' => 'private, no-cache',
+        ]);
     } else {
         if (!class_exists('ZipArchive')) {
             die("A extensão ZipArchive do PHP não está ativada no seu servidor.");
@@ -165,15 +164,13 @@ if (isset($_GET['serve']) && !$isDir) {
     if (strpos($mime, 'text/') === 0 || in_array(pathinfo($targetPath, PATHINFO_EXTENSION), ['js', 'json', 'xml', 'md', 'env', 'css', 'php', 'sql', 'py'])) {
         $mime = 'text/plain; charset=utf-8';
     }
-    header('Content-Type: ' . $mime);
-    header('Content-Length: ' . filesize($targetPath));
-    header('X-Content-Type-Options: nosniff');
+    $headers = [];
     // SVG/HTML compartilhados não podem rodar script na origem do Explorer
     if (in_array(strtolower(pathinfo($targetPath, PATHINFO_EXTENSION)), ['svg', 'html', 'htm', 'xhtml', 'xml'], true)) {
-        header("Content-Security-Policy: sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'");
+        $headers[] = "Content-Security-Policy: sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'";
     }
-    readfile($targetPath);
-    exit;
+    // Range lets shared videos and songs jump to any point
+    kwx_send_file($targetPath, $mime, ['headers' => $headers, 'cache' => 'private, no-cache']);
 }
 
 if (isset($_GET['read_file']) && !$isDir) {

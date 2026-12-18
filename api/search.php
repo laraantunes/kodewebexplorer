@@ -1,6 +1,7 @@
 <?php
 // api/search.php - Busca recursiva por arquivos e pastas
 require_once __DIR__ . '/base.php';
+require_once dirname(__DIR__) . '/media_lib.php';
 
 try {
     $query = trim($_GET['query'] ?? $_POST['query'] ?? '');
@@ -21,7 +22,8 @@ try {
     $results = [];
     $maxResults = 250; // Teto para evitar travamento em hospedagens com milhões de arquivos
     
-    search_recursive($baseDir, mb_strtolower($query, 'UTF-8'), $results, $maxResults);
+    // Accents and case don't matter: "orcamento" finds "Orçamento"
+    search_recursive($baseDir, kwx_fold($query), $results, $maxResults);
     
     echo json_encode([
         'success' => true, 
@@ -46,7 +48,7 @@ function search_recursive($dir, $q, &$results, $max) {
         $fullPath = $dir . '/' . $item;
         
         // Verifica correspondência no nome
-        if (mb_strpos(mb_strtolower($item, 'UTF-8'), $q) !== false) {
+        if (mb_strpos(kwx_fold($item), $q) !== false) {
             $isDir = is_dir($fullPath);
             $size = $isDir ? 0 : @filesize($fullPath);
             $mtime = @filemtime($fullPath);

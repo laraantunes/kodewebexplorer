@@ -102,7 +102,8 @@ $action = $_POST['action'] ?? $_GET['action'] ?? '';
 // Só leituras rodam por GET. Todo o resto precisa ser POST com o token CSRF da sessão,
 // para que um link ou outro site não consiga apagar, mover ou enviar arquivos.
 $kwx_script = basename($_SERVER['SCRIPT_FILENAME'] ?? '');
-$kwx_get_ok = in_array($kwx_script, ['search.php', 'serve.php', 'download.php'], true)
+$kwx_get_ok = in_array($kwx_script, ['search.php', 'serve.php', 'download.php', 'thumb.php'], true)
+    || ($kwx_script === 'tv.php' && in_array($action, ['list', 'folder_summary'], true))
     || ($kwx_script === 'files.php' && in_array($action, ['list_files', 'list_tree', 'read_file'], true))
     || ($kwx_script === 'options.php' && $action === 'get_settings')
     || ($kwx_script === 'shares.php' && $action === 'list');

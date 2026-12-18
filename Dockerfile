@@ -7,13 +7,26 @@ RUN a2enmod rewrite headers
 # .env, .key, data/ and connections/ from being served.
 RUN sed -i '/<Directory \/var\/www\/>/,/<\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf
 
-# Instalar dependências necessárias para a Auto-Atualização (cURL e ZIP) e Terminal
+# Instalar dependências necessárias para a Auto-Atualização (cURL e ZIP), Terminal
+# e miniaturas de fotos (GD com JPEG/PNG/WebP e EXIF para a orientação das fotos do celular)
 RUN apt-get update && apt-get install -y \
     libzip-dev \
+    libjpeg62-turbo-dev \
+    libpng-dev \
+    libwebp-dev \
+    libfreetype6-dev \
     unzip \
     nano \
     procps \
-    && docker-php-ext-install zip
+    && docker-php-ext-configure gd --with-jpeg --with-webp --with-freetype \
+    && docker-php-ext-install zip gd exif \
+    && rm -rf /var/lib/apt/lists/*
+
+# Miniaturas de vídeos: build com --build-arg WITH_FFMPEG=1 (a imagem fica ~100 MB maior)
+ARG WITH_FFMPEG=0
+RUN if [ "$WITH_FFMPEG" = "1" ]; then \
+        apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*; \
+    fi
 
 # Permitir passagem de UID e GID do host no momento do build (útil para mapeamento de volumes no Linux)
 ARG PUID=33
