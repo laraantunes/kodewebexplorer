@@ -64,6 +64,7 @@
         up: '<path d="m6 15 6-6 6 6"/>',
         lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
         check: '<path d="m5 12 5 5 9-10"/>',
+        grid: '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
     };
     function icon(name, cls) {
         const span = document.createElement('span');
@@ -179,7 +180,7 @@
         const meta = h('div', { class: 'tv-tmeta', text: o.meta != null ? o.meta : (item.is_dir ? '' : size(item.size)) });
         const el = f(h('button', { class: 'tv-tile', 'aria-label': item.label || item.name },
             thumb, h('div', { class: 'tv-tname', text: item.label || item.name }), meta),
-        { act: o.act || (() => TV.openItem(item)), hold: o.hold, key: o.key != null ? o.key : item.path });
+        { act: o.act || (() => TV.openItem(item)), hold: o.hold || (() => TV.actions.forItem(item)), key: o.key != null ? o.key : item.path });
         el.dataset.ring = 'thumb';
         if (item.thumb) TV.lazy.thumb(thumb, thumbUrl(item, 320));
         if (item.is_dir && o.summary !== false) {

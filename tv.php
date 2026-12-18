@@ -16,9 +16,9 @@ $ws_root = str_replace('\\', '/', realpath($workspace_path) ?: $workspace_path);
 $ws_name = basename(rtrim($ws_root, '/')) ?: $ws_root;
 
 $tv_scripts = [
-    'tv/core/ui.js', 'tv/core/api.js', 'tv/core/focus.js', 'tv/core/router.js', 'tv/core/input.js',
+    'tv/core/ui.js', 'tv/core/qr.js', 'tv/core/api.js', 'tv/core/focus.js', 'tv/core/router.js', 'tv/core/input.js',
     'tv/screens/home.js', 'tv/screens/folder.js', 'tv/screens/item.js', 'tv/screens/places.js',
-    'tv/screens/lists.js', 'tv/screens/help.js', 'tv/app.js',
+    'tv/screens/lists.js', 'tv/screens/help.js', 'tv/screens/actions.js', 'tv/app.js',
 ];
 ?>
 <!DOCTYPE html>

@@ -117,5 +117,7 @@
             whenVisible(el, () => summaryQueue(() => api.summary(path).then(cb), el));
         },
         image: loadImage,
+        /** Para de esperar um elemento que saiu da tela (grade virtualizada). */
+        drop(el) { if (io) io.unobserve(el); pending.delete(el); },
     };
 })();

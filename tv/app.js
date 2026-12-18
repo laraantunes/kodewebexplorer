@@ -47,5 +47,6 @@
 
     TV.home.layer = TV.home.create();
     TV.router.push(TV.home.layer);
-    if (TV.BOOT.start) TV.openFolder(TV.BOOT.start);
+    // Vinda do Explorer numa subpasta: Backspace sobe pelas pastas até a raiz
+    if (TV.BOOT.start) TV.openFolder(TV.BOOT.start, { upOnBack: true });
 })();

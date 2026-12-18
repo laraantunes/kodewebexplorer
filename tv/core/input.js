@@ -58,12 +58,14 @@
         if (e.ctrlKey || e.altKey || e.metaKey) return;
         if (TV.gate && TV.gate.waiting) { if (['Enter', ' ', 'NumpadEnter'].includes(e.key) || CODES[e.keyCode] === 'ok') { e.preventDefault(); TV.gate.open(); } return; }
         let cmd = KEYS[e.key] || CODES[e.keyCode];
+        // Letras e números: nas pastas, pulam para o primeiro nome com aquela inicial
+        if (!cmd && /^[\p{L}\p{N}]$/u.test(e.key)) cmd = 'letter';
         if (!cmd) return;
         if (typing(e) && cmd !== 'up' && cmd !== 'down' && e.key !== 'Escape' && e.key !== 'Enter') return;
         e.preventDefault();
         hideCursor();
         // Tecla segurada repete só as setas
-        if (e.repeat && !REPEAT[cmd] && cmd !== 'ok' && cmd !== 'back') return;
+        if (e.repeat && !REPEAT[cmd] && cmd !== 'ok' && cmd !== 'back' && cmd !== 'letter') return;
 
         if (cmd === 'ok') {
             if (e.repeat) return;

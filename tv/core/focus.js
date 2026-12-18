@@ -61,7 +61,10 @@
         cur = el;
         el.classList.add('is-focus');
         const layer = TV.router && TV.router.top();
-        if (layer) layer.lastFocus = el;
+        if (layer) {
+            layer.lastFocus = el;
+            if (layer.onFocus) layer.onFocus(el);
+        }
         if (o.scroll !== false) reveal(el, o.instant);
         place(!o.instant);
     }
