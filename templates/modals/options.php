@@ -89,6 +89,8 @@
                 <p style="color: #fff; font-weight: 600; font-size: 13px; margin: 4px 0 12px 0;">
                     <?= htmlspecialchars($app_version) ?> - 2026 <a href="https://laralabs.dev" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 600;">Laralabs</a>
                 </p>
+                <p id="about-server" style="display: none; color: #fff; font-size: 12px; margin: -6px 0 12px 0;"></p>
+                <p id="about-server-status" style="display: none; color: var(--accent-danger); font-size: 12px; margin: -6px auto 14px; max-width: 420px; line-height: 1.4;"></p>
                 <p style="font-size: 12px; margin-bottom: 24px;">
                     <a href="https://github.com/laraantunes/kodewebexplorer" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 600;">https://github.com/laraantunes/kodewebexplorer</a>
                 </p>

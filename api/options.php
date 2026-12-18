@@ -5,6 +5,7 @@ require_once __DIR__ . '/workspaces_lib.php';
 require_once dirname(__DIR__) . '/shares_lib.php';
 require_once __DIR__ . '/files_helpers.php';
 require_once __DIR__ . '/trash_lib.php';
+require_once dirname(__DIR__) . '/server_lib.php';
 
 try {
     switch ($action) {
@@ -21,8 +22,31 @@ try {
                 'success' => true,
                 'workspace_path' => $current_workspace,
                 'is_local' => $is_local_checked,
-                'version' => $app_version
+                'version' => $app_version,
+                'server' => kwx_server_info()
             ]);
+            break;
+
+        // KodeWeb Explorer Server: confere se há versão nova do Server inteiro (Explorer, PHP e configuração)
+        case 'server_check':
+            $info = kwx_server_info();
+            if (!$info) throw new Exception('Este Explorer não está rodando no KodeWeb Explorer Server.');
+            $latest = kwx_server_latest_version('KodeWebExplorer-Updater/' . $app_version);
+            echo json_encode([
+                'success' => true,
+                'current' => $info['version'],
+                'latest' => $latest,
+                'newer' => $info['version'] === '' || version_compare($latest, $info['version'], '>'),
+                'can_update' => $info['can_update']
+            ]);
+            break;
+
+        // Inicia a atualização; o Explorer sai do ar enquanto o instalador roda e a página acompanha pelo get_settings
+        case 'server_update':
+            if (!kwx_server_info()) throw new Exception('Este Explorer não está rodando no KodeWeb Explorer Server.');
+            $startedAt = gmdate('Y-m-d\TH:i:s\Z');
+            kwx_server_start_update();
+            echo json_encode(['success' => true, 'started_at' => $startedAt]);
             break;
 
         // Pastas favoritas, guardadas por workspace em data/favorites.json
@@ -201,6 +225,10 @@ try {
             break;
 
         case 'update_app':
+            // No Server, o .zip deixaria o Explorer fora de sincronia com o resto do pacote: vale o server_update
+            if (kwx_server_root() !== '') {
+                throw new Exception('No KodeWeb Explorer Server, a atualização é feita pelo Server inteiro.');
+            }
             // Mecanismo inovador de Auto-Atualização via GitHub
             if (!function_exists('curl_init')) {
                 throw new Exception("A biblioteca cURL do PHP é necessária para buscar atualizações do GitHub.");

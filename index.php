@@ -2,6 +2,7 @@
 require_once('auth.php');
 require_once('config.php'); 
 require_once('encryption.php');
+require_once('server_lib.php');
 
 $current_username = $_SESSION['username'] ?? 'Admin';
 

@@ -31,6 +31,7 @@
 
     <script>
         const APP_VERSION = <?= json_encode($app_version) ?>;
+        const KWX_SERVER = <?= json_encode(kwx_server_info()) ?>;
         const CURRENT_USERNAME = <?= json_encode($current_username) ?>;
         const INITIAL_WORKSPACE = <?= json_encode($resolved_ws) ?>;
         const IS_LOCAL = <?= json_encode($local) ?>;

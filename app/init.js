@@ -55,6 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
     loadTreeRoot();
     loadFavorites();
     loadCurrentFolder();
+    showServerUpdateNotice();
 });
 
 // Resizer Vertical dos Painéis Esquerdo e Direito (Desktop)
@@ -386,6 +387,7 @@ async function updateAdminCredentials(event) {
 
 // --- AUTO-UPDATE SILENCIOSO VIA GITHUB ---
 async function checkGithubUpdate() {
+    if (typeof KWX_SERVER !== 'undefined' && KWX_SERVER) return checkServerUpdate();
     const btn = document.getElementById('btn-github-update');
     if (btn) {
         btn.disabled = true;
@@ -404,6 +406,168 @@ async function checkGithubUpdate() {
         setTimeout(() => window.location.reload(), 2500);
     } else {
         showToast(`ℹ️ ${res.error || 'Nenhuma atualização disponível nesta release.'}`, "warning", 6000);
+    }
+}
+
+// --- ATUALIZAÇÃO DO KODEWEB EXPLORER SERVER (Explorer, PHP e configuração juntos) ---
+// O instalador roda numa tarefa agendada do Windows; o Explorer sai do ar por um tempo e a página acompanha.
+const KWX_SERVER_SEEN_KEY = 'kwx-server-update-seen';
+
+function serverUpdateErrorText(u) {
+    let text = 'Não foi possível atualizar o KodeWeb Explorer Server' + (u.latest ? ` para a v${u.latest}` : '') + '.';
+    if (u.rolled_back) text += ' A versão anterior foi restaurada.';
+    if (u.error) text += ' ' + u.error;
+    return text;
+}
+
+async function checkServerUpdate() {
+    const btn = document.getElementById('btn-github-update');
+    const label = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = '⏳ Verificando...'; }
+    const res = await apiPost('options', { action: 'server_check' });
+    if (btn) { btn.disabled = false; btn.innerHTML = label; }
+    if (!res.success) {
+        showToast(res.error || 'Não foi possível verificar se há versão nova.', 'error', 8000);
+        return;
+    }
+    if (!res.newer) {
+        showToast(`O KodeWeb Explorer Server já está na versão mais recente (v${res.current}).`, 'success', 5000);
+        return;
+    }
+    if (!res.can_update) {
+        showToast(`A v${res.latest} do KodeWeb Explorer Server está disponível. Atualize pelo servidor.`, 'info', 8000);
+        return;
+    }
+    const ok = await AppDialog.confirm(
+        `A v${res.latest} do KodeWeb Explorer Server está disponível (instalada: v${res.current}).\n` +
+        'O Explorer fica fora do ar por cerca de um minuto enquanto o Server é atualizado. Se a versão nova não responder, a anterior volta.',
+        'Atualizar o Server', 'Atualizar agora', 'Cancelar');
+    if (ok) startServerUpdate(res.latest);
+}
+
+async function startServerUpdate(latest) {
+    const res = await apiPost('options', { action: 'server_update' });
+    if (!res.success) {
+        showToast(res.error || 'Não foi possível iniciar a atualização.', 'error', 10000);
+        return;
+    }
+    if (typeof closeModal === 'function') closeModal('modal-options');
+    watchServerUpdate(res.started_at, latest);
+}
+
+function serverUpdatingOverlay() {
+    let ov = document.getElementById('kwx-server-updating');
+    if (ov) return ov;
+    ov = document.createElement('div');
+    ov.id = 'kwx-server-updating';
+    ov.className = 'modal-overlay active';
+    ov.style.zIndex = '5000';
+    ov.innerHTML = `
+        <div class="modal-window" style="max-width: 460px;" role="alertdialog" aria-live="polite">
+            <div class="modal-header"><span class="modal-title">Atualizando o KodeWeb Explorer Server</span></div>
+            <div class="modal-body" style="text-align: center; padding: 26px 22px;">
+                <div class="kwx-su-icon" style="font-size: 34px; margin-bottom: 12px;">⏳</div>
+                <p class="kwx-su-text" style="color: #fff; font-size: 14px; line-height: 1.5;"></p>
+                <p class="kwx-su-note" style="font-size: 12px; margin-top: 10px; opacity: .75;">Não feche esta página: ela volta sozinha quando o Server responder.</p>
+                <div class="kwx-su-actions" style="display: none; gap: 10px; justify-content: center; margin-top: 18px;"></div>
+            </div>
+        </div>`;
+    document.body.appendChild(ov);
+    return ov;
+}
+
+function setServerUpdating(icon, text, actions) {
+    const ov = serverUpdatingOverlay();
+    ov.querySelector('.kwx-su-icon').textContent = icon;
+    ov.querySelector('.kwx-su-text').textContent = text;
+    ov.querySelector('.kwx-su-note').style.display = actions ? 'none' : '';
+    const box = ov.querySelector('.kwx-su-actions');
+    box.innerHTML = '';
+    box.style.display = actions ? 'flex' : 'none';
+    (actions || []).forEach(a => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = a.primary ? 'btn-action' : 'btn-detail';
+        if (a.primary) Object.assign(b.style, { background: 'var(--accent)', color: '#fff', fontWeight: '600' });
+        b.textContent = a.label;
+        b.addEventListener('click', a.onClick);
+        box.appendChild(b);
+    });
+}
+
+function closeServerUpdating() {
+    const ov = document.getElementById('kwx-server-updating');
+    if (ov) ov.remove();
+}
+
+function watchServerUpdate(startedAt, latest) {
+    const deadline = Date.now() + 15 * 60000;
+    setServerUpdating('⏳', latest ? `Preparando a atualização para a v${latest}...` : 'Preparando a atualização...');
+    const tick = async () => {
+        let data = null;
+        try {
+            const r = await fetch('api/options.php?action=get_settings', { cache: 'no-store', credentials: 'same-origin' });
+            if (r.ok) data = await r.json();
+        } catch (e) { /* fora do ar enquanto o instalador roda */ }
+
+        if (data && data.redirect) { window.location.href = data.redirect; return; }
+        const u = data && data.success && data.server ? data.server.update : null;
+        const mine = u && u.at && u.at >= startedAt;
+        if (mine && u.state === 'updated') {
+            localStorage.setItem(KWX_SERVER_SEEN_KEY, u.at);
+            setServerUpdating('✅', `KodeWeb Explorer Server atualizado para a v${u.latest}. Recarregando...`);
+            setTimeout(() => window.location.reload(), 1800);
+            return;
+        }
+        if (mine && u.state === 'current') {
+            closeServerUpdating();
+            showToast(`O KodeWeb Explorer Server já está na versão mais recente (v${data.server.version}).`, 'success', 5000);
+            return;
+        }
+        if (mine && u.state === 'failed') {
+            localStorage.setItem(KWX_SERVER_SEEN_KEY, u.at);
+            setServerUpdating('⚠️', serverUpdateErrorText(u), [
+                { label: 'Tentar de novo', primary: true, onClick: () => { closeServerUpdating(); startServerUpdate(u.latest || latest); } },
+                { label: 'Fechar', onClick: () => window.location.reload() }
+            ]);
+            return;
+        }
+        if (Date.now() > deadline) {
+            setServerUpdating('⚠️', 'A atualização está demorando mais que o normal. Confira o registro em logs\\update.log, na pasta de dados do Server.', [
+                { label: 'Recarregar', primary: true, onClick: () => window.location.reload() }
+            ]);
+            return;
+        }
+        if (!data) setServerUpdating('🔄', 'O Server está reiniciando com a versão nova...');
+        else if (mine && u.state === 'updating') setServerUpdating('⏳', `Baixando e instalando a v${u.latest}...`);
+        setTimeout(tick, 3000);
+    };
+    setTimeout(tick, 2500);
+}
+
+// Avisa uma vez sobre a última atualização (inclusive as automáticas, feitas de madrugada)
+function showServerUpdateNotice() {
+    if (typeof KWX_SERVER === 'undefined' || !KWX_SERVER) return;
+    const about = document.getElementById('about-server');
+    if (about) {
+        about.textContent = `KodeWeb Explorer Server v${KWX_SERVER.version || '?'}`;
+        about.style.display = '';
+    }
+    const u = KWX_SERVER.update;
+    if (!u || !u.at || (u.state !== 'updated' && u.state !== 'failed')) return;
+    const aboutStatus = document.getElementById('about-server-status');
+    if (aboutStatus && u.state === 'failed') {
+        const when = new Date(u.at);
+        aboutStatus.textContent = serverUpdateErrorText(u) + (isNaN(when) ? '' : ` (${when.toLocaleString('pt-BR')})`);
+        aboutStatus.style.display = '';
+    }
+    if (localStorage.getItem(KWX_SERVER_SEEN_KEY) === u.at) return;
+    localStorage.setItem(KWX_SERVER_SEEN_KEY, u.at);
+    if (u.state === 'updated') {
+        showToast(`KodeWeb Explorer Server atualizado para a v${u.latest}.`, 'success', 7000);
+    } else {
+        showToast(serverUpdateErrorText(u), 'error', 15000,
+            KWX_SERVER.can_update ? { label: 'Tentar de novo', onClick: () => startServerUpdate(u.latest) } : null);
     }
 }
 
