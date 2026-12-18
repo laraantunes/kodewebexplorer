@@ -1,7 +1,7 @@
 <?php
 // config.php - Configurações vitais do KodeWeb Explorer
 
-$app_version = "v2.10.0-ex";
+$app_version = "v2.10.1-ex";
 
 /** Folder set outside the app by KODEWEB_EXPLORER_DATA_DIR (server installer), or '' when not set. */
 function kwx_custom_data_dir() {
