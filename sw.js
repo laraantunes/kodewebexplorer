@@ -1,5 +1,5 @@
 // sw.js - Service Worker PWA para o KodeWeb Explorer
-const CACHE_NAME = 'kodeweb-explorer-cache-v1.3.0';
+const CACHE_NAME = 'kodeweb-explorer-cache-v1.4.0';
 const ASSETS = [
     './',
     './index.php',
