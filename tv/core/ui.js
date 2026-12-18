@@ -64,6 +64,12 @@
         up: '<path d="m6 15 6-6 6 6"/>',
         lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
         check: '<path d="m5 12 5 5 9-10"/>',
+        play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>',
+        pause: '<rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor"/>',
+        prev: '<path d="M18 5v14L8 12z" fill="currentColor"/><path d="M6 5v14"/>',
+        next: '<path d="M6 5v14l10-7z" fill="currentColor"/><path d="M18 5v14"/>',
+        back10: '<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 4v4.6h4.6"/>',
+        fwd10: '<path d="M20 12a8 8 0 1 1-2.4-5.7L20 8.6"/><path d="M20 4v4.6h-4.6"/>',
         grid: '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
     };
     function icon(name, cls) {
@@ -217,8 +223,11 @@
         });
     }
 
+    /** n rem em pixels (o tamanho da interface muda o rem). */
+    const remPx = (n) => n * parseFloat(getComputedStyle(document.documentElement).fontSize);
+
     Object.assign(TV, {
-        BOOT, h, f, icon, toast, hints, setPad, header, tile, confirm, thumbUrl,
+        BOOT, h, f, icon, remPx, tick, toast, hints, setPad, header, tile, confirm, thumbUrl,
         fmt: { size, date, kindLabel, plural, summaryText, baseName, parentOf, folderLabel },
     });
 })();

@@ -2,10 +2,47 @@
 // api/tv.php - Data for the TV (fullscreen) interface
 // GET action=list&path=          folder contents with kind and thumbnail flag, plus what the server can do
 // GET action=folder_summary&path= how many photos, videos, songs... a folder has (counted up to a limit)
+// GET action=progress[&path=]    where each video / song stopped ("Continuar assistindo"), or just one file
+// POST action=progress_set&path=&pos=&dur=   saves where a video stopped (pos 0 or near the end clears it)
+// State lives in data/tv_state.json, one entry per user and workspace.
 require_once __DIR__ . '/base.php';
 require_once dirname(__DIR__) . '/media_lib.php';
 
 const KWX_TV_SUMMARY_LIMIT = 2000;
+const KWX_TV_PROGRESS_MAX = 200;
+
+/** Reads and optionally changes data/tv_state.json under a lock. $fn gets this user's entry by reference. */
+function kwx_tv_state(callable $fn, bool $write) {
+    $file = kwx_data_dir() . '/tv_state.json';
+    $fh = @fopen($file, 'c+');
+    if (!$fh) throw new Exception('Não foi possível abrir o estado do Modo TV.');
+    try {
+        flock($fh, $write ? LOCK_EX : LOCK_SH);
+        $raw = stream_get_contents($fh);
+        $all = json_decode($raw ?: '{}', true);
+        if (!is_array($all)) $all = [];
+        $key = sha1(($_SESSION['username'] ?? '') . '|' . WORKSPACE_ROOT);
+        $mine = isset($all[$key]) && is_array($all[$key]) ? $all[$key] : [];
+        if (!isset($mine['progress']) || !is_array($mine['progress'])) $mine['progress'] = [];
+        $result = $fn($mine);
+        if ($write) {
+            $all[$key] = $mine;
+            ftruncate($fh, 0);
+            rewind($fh);
+            fwrite($fh, json_encode($all, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            fflush($fh);
+        }
+        return $result;
+    } finally {
+        flock($fh, LOCK_UN);
+        fclose($fh);
+    }
+}
+
+/** Relative path as the API gives it, checked against the workspace (throws when it leaves the root). */
+function kwx_tv_rel($path) {
+    return get_relative_path(get_absolute_path($path));
+}
 
 session_write_close();
 
@@ -89,6 +126,57 @@ try {
                 'bytes' => $bytes,
                 'cover' => $cover,
             ]);
+            break;
+
+        case 'progress':
+            $only = isset($_GET['path']) ? kwx_tv_rel($_GET['path']) : null;
+            $list = kwx_tv_state(function (&$mine) use ($only) {
+                $out = [];
+                foreach ($mine['progress'] as $rel => $p) {
+                    if ($only !== null && $rel !== $only) continue;
+                    $out[] = ['path' => (string)$rel] + $p;
+                }
+                return $out;
+            }, false);
+            // Files that no longer exist drop out of the list (the entry stays until the next save)
+            $items = [];
+            foreach ($list as $p) {
+                $abs = get_absolute_path($p['path']);
+                if (!is_file($abs)) continue;
+                $ext = strtolower(pathinfo($abs, PATHINFO_EXTENSION));
+                $items[] = $p + [
+                    'name' => basename($abs),
+                    'is_dir' => false,
+                    'kind' => kwx_kind_of($ext, false),
+                    'ext' => $ext,
+                    'size' => (int)@filesize($abs),
+                    'modified' => (int)@filemtime($abs),
+                    'thumb' => kwx_can_thumb($ext),
+                ];
+            }
+            usort($items, fn($a, $b) => ($b['at'] ?? 0) <=> ($a['at'] ?? 0));
+            echo json_encode(['success' => true, 'items' => $items]);
+            break;
+
+        case 'progress_set':
+            $rel = kwx_tv_rel($_POST['path'] ?? '');
+            if ($rel === '' || !is_file(get_absolute_path($rel))) throw new Exception('Arquivo não encontrado.');
+            $pos = max(0, (float)($_POST['pos'] ?? 0));
+            $dur = max(0, (float)($_POST['dur'] ?? 0));
+            // Barely started or practically over: nothing to continue
+            $clear = $pos < 5 || ($dur > 0 && ($dur - $pos < 15 || $pos / $dur > 0.95));
+            kwx_tv_state(function (&$mine) use ($rel, $pos, $dur, $clear) {
+                unset($mine['progress'][$rel]);
+                if (!$clear) {
+                    $mine['progress'][$rel] = ['pos' => round($pos, 1), 'dur' => round($dur, 1), 'at' => time()];
+                }
+                // Keep only the most recent entries
+                if (count($mine['progress']) > KWX_TV_PROGRESS_MAX) {
+                    uasort($mine['progress'], fn($a, $b) => ($b['at'] ?? 0) <=> ($a['at'] ?? 0));
+                    $mine['progress'] = array_slice($mine['progress'], 0, KWX_TV_PROGRESS_MAX, true);
+                }
+            }, true);
+            echo json_encode(['success' => true, 'cleared' => $clear]);
             break;
 
         default:

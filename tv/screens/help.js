@@ -15,8 +15,13 @@
         ['Pular para a letra (nas pastas)', 'A–Z (menos M)', '→ até a barra de letras'],
         ['Trocar o tipo mostrado (nas pastas)', '[ e ]', 'LB e RB'],
         ['Item anterior / próximo (item aberto)', '[ e ]', 'LB e RB'],
+        ['Foto anterior / próxima, página do PDF', '← e →', 'Direcional'],
+        ['Vídeo e música: voltar / avançar 10 s', '← e →', 'Direcional'],
+        ['Vídeo e música: pausar e tocar', 'Enter ou Espaço', 'A ou X'],
+        ['Controles e "Nesta pasta" (item aberto)', '↓', 'Direcional'],
         ['Zoom (foto, PDF, texto)', '+ e −', 'LT e RT'],
-        ['Detalhes (no item aberto)', 'I', 'Y'],
+        ['Detalhes (no item aberto)', 'I', 'Y › Detalhes'],
+        ['Ações do item aberto', 'Enter segurado', 'Y'],
         ['Esta tela', '?', 'Start › Atalhos'],
     ];
 

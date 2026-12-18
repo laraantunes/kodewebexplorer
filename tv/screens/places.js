@@ -60,8 +60,11 @@
             vals.slide.textContent = TV.settings.slide + ' s';
         }
 
-        list.append(
+        const now = TV.player && TV.player.item;
+        list.append(...[
             h('div', { class: 'tv-drawer-title' }, TV.icon('menu'), 'Locais'),
+            now ? group('Música') : null,
+            now ? item('now', 'Tocando agora', '#86EFAC', go(() => TV.player.openNowPlaying()), { value: now.name }) : null,
             group('Ir para'),
             item('home', 'Início', '#A78BFA', go(() => TV.router.home())),
             item('all', 'Todas as pastas', '#A78BFA', go(() => TV.openFolder('')), { value: fmt.folderLabel('') }),
@@ -74,7 +77,7 @@
             group('Modo TV'),
             sizeItem, slideItem,
             item('help', 'Atalhos do teclado e do controle', '#F9A8D4', go(() => TV.help.open()), { value: '?' }),
-            item('exit', 'Sair do Modo TV', '#FCA5A5', () => TV.exit(), { value: 'Explorer' }));
+            item('exit', 'Sair do Modo TV', '#FCA5A5', () => TV.exit(), { value: 'Explorer' })].filter(Boolean));
 
         // Valores que dependem do servidor chegam depois, sem mexer no foco
         TV.api.favorites().then((res) => {

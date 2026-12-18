@@ -4,7 +4,7 @@
 
     /** Pasta que o Explorer deve abrir ao sair: a da tela atual, ou a de onde o Modo TV foi aberto. */
     function currentPath() {
-        const l = TV.router.find((x) => x.name === 'folder' || x.name === 'item');
+        const l = TV.router.find((x) => x.name === 'folder' || x.name === 'item' || x.name === 'viewer');
         return l ? l.path : (TV.BOOT.start || '');
     }
 

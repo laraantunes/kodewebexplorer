@@ -89,6 +89,8 @@
                 return false;
             },
             destroy() { ro && ro.disconnect(); scroll.removeEventListener('scroll', onScroll); },
+            /** Os arquivos na ordem da tela (com o filtro e a ordenação atuais), para os visualizadores. */
+            siblings: () => st.items.filter((x) => !x.is_dir),
             refreshItem(item) { const e = st.rendered.get(st.items.indexOf(item)); if (e) e.classList.toggle('is-marked', st.marks.has(item.path)); },
         };
 

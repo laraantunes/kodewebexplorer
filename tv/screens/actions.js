@@ -40,26 +40,56 @@
     async function forItem(item, ctx) {
         const marked = ctx ? ctx.marked() : [];
         if (marked.length) {
-            menu(marked.length === 1 ? '1 item marcado' : marked.length + ' itens marcados', 'Ações', [
+            const photos = marked.filter((x) => x.kind === 'image');
+            const songs = marked.filter((x) => x.kind === 'audio');
+            const list = [];
+            if (photos.length) list.push({ label: 'Apresentação dos marcados', note: fmt.plural(photos.length, 'image'), act: () => slideshow(photos) });
+            if (songs.length) list.push({ label: 'Tocar os marcados', note: fmt.plural(songs.length, 'audio'), act: () => playAll(songs) });
+            list.push(
                 { label: item && !ctx.isMarked(item) ? 'Marcar este também' : 'Desmarcar este', note: 'Espaço', act: () => ctx.toggleMark(item) },
-                { label: 'Limpar a marcação', note: 'Backspace', act: () => ctx.clearMarks() },
-            ]);
+                { label: 'Limpar a marcação', note: 'Backspace', act: () => ctx.clearMarks() });
+            menu(marked.length === 1 ? '1 item marcado' : marked.length + ' itens marcados', 'Ações', list);
             return;
         }
         if (!item) return;
         const items = [{ label: 'Abrir', note: 'Enter', act: () => TV.openItem(item) }];
         if (item.is_dir) {
-            const fav = await favState(item.path);
+            const [fav, sum] = await Promise.all([favState(item.path), TV.api.summary(item.path).catch(() => null)]);
+            const c = (sum && sum.counts) || {};
+            if (c.image) items.push({ label: 'Apresentação das fotos', note: fmt.plural(c.image, 'image'), act: () => folderMedia(item.path, 'image') });
+            if (c.audio) items.push({ label: 'Tocar a pasta', note: fmt.plural(c.audio, 'audio'), act: () => folderMedia(item.path, 'audio') });
             items.push({
                 label: fav ? 'Tirar das favoritas' : 'Fixar nas favoritas', note: 'Início e Locais',
                 act: () => setFavorite(item, !fav),
             });
         }
+        if (item.kind === 'image') items.push({ label: 'Apresentação a partir desta', note: TV.settings.slide + ' s por foto', act: () => TV.viewer.open(item, { slideshow: true }) });
         if (ctx) items.push({ label: ctx.isMarked(item) ? 'Desmarcar' : 'Marcar', note: 'Espaço', act: () => ctx.toggleMark(item) });
         items.push({ label: 'Criar link de compartilhamento', note: 'QR code', act: () => share(item) });
         items.push({ label: 'Detalhes', note: item.is_dir ? 'Pasta' : fmt.kindLabel(item.kind), act: () => details(item) });
         if (!item.is_dir) items.push({ label: 'Abrir no Explorer', note: 'sai do Modo TV', act: () => TV.exit(item.path) });
         menu(item.name, 'Ações', items);
+    }
+
+    // ---------------------------------------------------------------- apresentação e fila de músicas
+    function slideshow(list) {
+        if (!list.length) return;
+        TV.viewer.open(list[0], { list, slideshow: true });
+    }
+    function playAll(list) {
+        if (!list.length) return;
+        TV.player.play(list, list[0]);
+        TV.viewer.open(list[0], { list });
+    }
+    /** Fotos ou músicas de uma pasta, na ordem da pasta (só o primeiro nível). */
+    async function folderMedia(path, kind) {
+        try {
+            const res = await TV.api.list(path);
+            if (!res.success) throw new Error(res.error || 'Pasta não encontrada.');
+            const list = res.items.filter((x) => x.kind === kind);
+            if (!list.length) { TV.toast(kind === 'image' ? 'Nenhuma foto nesta pasta.' : 'Nenhuma música nesta pasta.'); return; }
+            if (kind === 'image') slideshow(list); else playAll(list);
+        } catch (e) { TV.toast(e.message); }
     }
 
     async function setFavorite(item, on) {
@@ -164,5 +194,5 @@
         TV.router.push(layer);
     }
 
-    TV.actions = { forItem, menu, share, details, setFavorite };
+    TV.actions = { forItem, menu, share, details, setFavorite, slideshow, playAll, folderMedia };
 })();

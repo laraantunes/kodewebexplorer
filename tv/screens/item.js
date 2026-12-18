@@ -1,5 +1,5 @@
-// tv/screens/item.js - Detalhes de um arquivo. Na fase 3 os visualizadores (foto, vídeo, música, PDF, texto)
-// abrem antes desta tela; ela continua para os outros tipos, com "Abrir no Explorer".
+// tv/screens/item.js - Detalhes de um arquivo que o Modo TV não mostra (documentos do Office e outros tipos),
+// com "Abrir no Explorer". Fotos, vídeos, músicas, PDFs e textos abrem nos visualizadores (tv/viewers).
 (function () {
     const TV = window.TV;
     const { h, f, fmt } = TV;
@@ -49,10 +49,11 @@
         };
     }
 
-    TV.openItem = function (item) {
+    TV.openDetails = function (item) {
         if (!item) return;
         if (item.is_dir) { TV.openFolder(item.path); return; }
         TV.recent.add(item);
         TV.router.push(create(item));
     };
+    TV.openItem = TV.openDetails;
 })();

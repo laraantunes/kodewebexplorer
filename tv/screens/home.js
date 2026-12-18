@@ -1,4 +1,4 @@
-// tv/screens/home.js - Início: pastas favoritas, recentes deste aparelho e as pastas da raiz
+// tv/screens/home.js - Início: continuar assistindo, pastas favoritas, recentes deste aparelho e as pastas da raiz
 (function () {
     const TV = window.TV;
     const { h, f, fmt } = TV;
@@ -29,12 +29,13 @@
         const scroll = h('div', { class: 'tv-scroll' }, content);
         const el = h('div', null, TV.header('home'), scroll);
 
+        const contBox = h('div');
         const favBox = h('div');
         const recentBox = h('div');
         const rootBox = h('div');
         content.append(
             h('div', { class: 'tv-title-row' }, h('h1', { text: 'Início' }), h('span', { class: 'tv-sub', text: TV.BOOT.workspace || '' })),
-            favBox, recentBox, rootBox);
+            contBox, favBox, recentBox, rootBox);
 
         function renderFavorites() {
             TV.api.favorites().then((res) => {
@@ -44,6 +45,23 @@
                 favBox.replaceChildren(section('Pastas favoritas', favs.length ? '' : 'as favoritas do Explorer aparecem aqui', shelf(tiles)));
                 restore();
             }).catch((e) => favBox.replaceChildren(h('div', { class: 'tv-note', text: 'Não foi possível carregar as favoritas: ' + e.message })));
+        }
+
+        // Vídeos que ficaram pela metade (guardado no servidor: vale para todos os aparelhos)
+        function renderContinue() {
+            TV.progress.changed = false;
+            TV.progress.list().then((res) => {
+                const list = (res.items || []).filter((x) => x.kind === 'video').slice(0, 20);
+                if (!list.length) { contBox.replaceChildren(); restore(); return; }
+                const tiles = list.map((x) => {
+                    const t = TV.tile(x, { key: 'cont:' + x.path, meta: 'Parou em ' + TV.viewer.clock(x.pos) + (x.dur ? ' de ' + TV.viewer.clock(x.dur) : '') });
+                    const th = t.querySelector('.tv-thumb');
+                    if (th && x.dur) th.append(h('div', { class: 'tv-prog' }, h('div', { style: { width: Math.min(100, x.pos / x.dur * 100) + '%' } })));
+                    return t;
+                });
+                contBox.replaceChildren(section('Continuar assistindo', '', shelf(tiles)));
+                restore();
+            }).catch(() => {});
         }
 
         function renderRecent() {
@@ -84,8 +102,11 @@
             ],
             first: () => el.querySelector('.tv-scroll .tv-f') || null,
             onKey() { layer.touched = true; return false; },
-            refresh() { renderRecent(); TV.api.forget('fav'); renderFavorites(); },
+            // Voltando de um vídeo, a prateleira "Continuar assistindo" e os recentes mudaram
+            onShow() { if (TV.progress.changed) { renderContinue(); renderRecent(); } },
+            refresh() { renderRecent(); renderContinue(); TV.api.forget('fav'); renderFavorites(); },
         };
+        renderContinue();
         renderFavorites();
         renderRecent();
         renderRoot();
