@@ -60,7 +60,7 @@ async function purgeFromTrash(id, name) {
 }
 
 async function emptyTrash() {
-    const ok = await AppDialog.confirm('Esvaziar a Lixeira?\nTodos os itens serão apagados de vez e não é possível desfazer.', 'Esvaziar Lixeira', 'Esvaziar', 'Cancelar');
+    const ok = await AppDialog.confirm('Esvaziar a Lixeira?\nTodos os itens serão excluídos completamente e não é possível desfazer.', 'Esvaziar Lixeira', 'Esvaziar', 'Cancelar');
     if (!ok) return;
     const res = await apiPost('trash', { action: 'empty' });
     showToast(res.success ? res.message : (res.error || 'Falha ao esvaziar.'), res.success ? 'success' : 'error');

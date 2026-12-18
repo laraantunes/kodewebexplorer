@@ -394,17 +394,7 @@ function showContextMenu(event, path, idx) {
     if (!menu) return;
     if (typeof hideFavoriteContextMenu === 'function') hideFavoriteContextMenu();
     if (typeof hideTreeContextMenu === 'function') hideTreeContextMenu();
-
-    let x = event.clientX;
-    let y = event.clientY;
-
-    // Ajustar caso saia da tela
-    if (x + 200 > window.innerWidth) x = window.innerWidth - 200;
-    if (y + 250 > window.innerHeight) y = window.innerHeight - 260;
-
-    menu.style.left = x + 'px';
-    menu.style.top = y + 'px';
-    menu.classList.add('active');
+    placeContextMenu(menu, event.clientX, event.clientY);
 
     // Ocultar ao clicar fora
     document.addEventListener('click', () => menu.classList.remove('active'), { once: true });
@@ -1058,16 +1048,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeof hideFavoriteContextMenu === 'function') hideFavoriteContextMenu();
             if (typeof hideTreeContextMenu === 'function') hideTreeContextMenu();
             
-            let x = event.clientX;
-            let y = event.clientY;
-            
-            // Ajustar caso saia da tela
-            if (x + 200 > window.innerWidth) x = window.innerWidth - 200;
-            if (y + 250 > window.innerHeight) y = window.innerHeight - 260;
-            
-            menu.style.left = x + 'px';
-            menu.style.top = y + 'px';
-            menu.classList.add('active');
+            placeContextMenu(menu, event.clientX, event.clientY);
             
             document.addEventListener('click', () => menu.classList.remove('active'), { once: true });
         });

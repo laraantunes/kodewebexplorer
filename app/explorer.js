@@ -333,17 +333,7 @@ function showFavoriteContextMenu(event, fav, idx) {
     if (btnDown) btnDown.style.display = canMoveDown ? '' : 'none';
     if (sepMove) sepMove.style.display = (canMoveUp || canMoveDown) ? '' : 'none';
 
-    menu.style.left = event.clientX + 'px';
-    menu.style.top = event.clientY + 'px';
-    menu.classList.add('active');
-
-    const rect = menu.getBoundingClientRect();
-    let x = event.clientX;
-    let y = event.clientY;
-    if (x + rect.width > window.innerWidth - 8) x = Math.max(8, window.innerWidth - rect.width - 8);
-    if (y + rect.height > window.innerHeight - 8) y = Math.max(8, window.innerHeight - rect.height - 8);
-    menu.style.left = x + 'px';
-    menu.style.top = y + 'px';
+    placeContextMenu(menu, event.clientX, event.clientY);
 }
 
 async function handleFavoriteContextAction(action) {
@@ -425,7 +415,7 @@ function showTreeContextMenu(event, path) {
     treeContextPath = path;
     const isRoot = path === '';
 
-    ['tree-ctx-rename', 'tree-ctx-copy', 'tree-ctx-move', 'tree-ctx-delete'].forEach(id => {
+    ['tree-ctx-rename', 'tree-ctx-copy', 'tree-ctx-move', 'tree-ctx-sep-delete', 'tree-ctx-delete'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = isRoot ? 'none' : '';
     });
@@ -435,17 +425,7 @@ function showTreeContextMenu(event, path) {
         btnFav.textContent = isFavorite(path) ? '⭐ Remover das favoritas' : '⭐ Fixar nas favoritas';
     }
 
-    menu.style.left = event.clientX + 'px';
-    menu.style.top = event.clientY + 'px';
-    menu.classList.add('active');
-
-    const rect = menu.getBoundingClientRect();
-    let x = event.clientX;
-    let y = event.clientY;
-    if (x + rect.width > window.innerWidth - 8) x = Math.max(8, window.innerWidth - rect.width - 8);
-    if (y + rect.height > window.innerHeight - 8) y = Math.max(8, window.innerHeight - rect.height - 8);
-    menu.style.left = x + 'px';
-    menu.style.top = y + 'px';
+    placeContextMenu(menu, event.clientX, event.clientY);
 }
 
 async function handleTreeContextAction(action) {
@@ -621,9 +601,9 @@ function renderFavorites() {
         if (!fav.exists) {
             li.title = 'Esta pasta não existe mais';
         } else if (fav.alias) {
-            li.title = `${fav.alias} — ${fav.path || '/'}`;
+            li.title = `${fav.alias} — /${fav.path}`;
         } else {
-            li.title = fav.path || '/';
+            li.title = '/' + fav.path;
         }
 
         const name = document.createElement('span');

@@ -206,3 +206,17 @@ function copyTextToClipboard(text, successMsg = 'Copiado para a área de transfe
         }
     }
 }
+
+// Places a context menu at the pointer, kept inside the window. offsetWidth/offsetHeight
+// ignore the opening animation's scale(0.95), which made getBoundingClientRect() short.
+function placeContextMenu(menu, clientX, clientY) {
+    menu.style.left = clientX + 'px';
+    menu.style.top = clientY + 'px';
+    menu.classList.add('active');
+    const w = menu.offsetWidth, h = menu.offsetHeight;
+    let x = clientX, y = clientY;
+    if (x + w > window.innerWidth - 8) x = Math.max(8, window.innerWidth - w - 8);
+    if (y + h > window.innerHeight - 8) y = Math.max(8, window.innerHeight - h - 8);
+    menu.style.left = x + 'px';
+    menu.style.top = y + 'px';
+}
