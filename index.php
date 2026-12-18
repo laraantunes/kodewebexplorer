@@ -65,6 +65,7 @@ $resolved_ws = realpath($workspace_path) ?: $workspace_path;
         <div class="context-menu-item" onclick="handleAction('move')">📦 Mover para...</div>
         <div class="context-menu-item" id="ctx-btn-ide" onclick="handleAction('open_ide')" style="display: none;">💻 Abrir na IDE</div>
         <div class="context-menu-item" id="ctx-btn-fav" onclick="handleAction('favorite')" style="display: none;">⭐ Fixar nas favoritas</div>
+        <div class="context-menu-item" id="ctx-btn-copy-path" onclick="handleAction('copy_path')">🧭 Copiar caminho</div>
         <div class="context-menu-item" onclick="handleAction('compress')">🗜️ Compactar em .zip...</div>
         <div class="context-menu-item" id="ctx-btn-extract" onclick="handleAction('extract')" style="display: none;">📂 Extrair aqui</div>
         <div class="context-menu-separator"></div>
@@ -75,6 +76,7 @@ $resolved_ws = realpath($workspace_path) ?: $workspace_path;
     <!-- Menu de Contexto das Pastas Favoritadas -->
     <div class="context-menu" id="fav-context-menu">
         <div class="context-menu-item" id="fav-ctx-open" onclick="handleFavoriteContextAction('open')">📂 Abrir pasta</div>
+        <div class="context-menu-item" id="fav-ctx-copy-path" onclick="handleFavoriteContextAction('copy_path')">🧭 Copiar caminho</div>
         <div class="context-menu-item" id="fav-ctx-alias" onclick="handleFavoriteContextAction('alias')">✏️ Definir alias...</div>
         <div class="context-menu-item" id="fav-ctx-clear-alias" onclick="handleFavoriteContextAction('clear_alias')" style="display: none;">↩️ Remover alias</div>
         <div class="context-menu-separator" id="fav-ctx-sep-move"></div>

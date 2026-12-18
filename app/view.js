@@ -390,6 +390,9 @@ function showContextMenu(event, path, idx) {
         if (single) btnFav.textContent = isFavorite(ctxItem.path) ? '⭐ Remover das favoritas' : '⭐ Fixar nas favoritas';
     }
 
+    const btnCopyPath = document.getElementById('ctx-btn-copy-path');
+    if (btnCopyPath) btnCopyPath.style.display = (AppState.selectedItems.length === 1) ? 'block' : 'none';
+
     const menu = document.getElementById('file-context-menu');
     if (!menu) return;
     if (typeof hideFavoriteContextMenu === 'function') hideFavoriteContextMenu();
@@ -408,7 +411,7 @@ async function handleAction(actionType) {
     let firstItem = null;
 
     if (count === 0) {
-        if (actionType !== 'open' && actionType !== 'download' && actionType !== 'share' && actionType !== 'get_link' && actionType !== 'rename' && actionType !== 'copy' && actionType !== 'move' && actionType !== 'delete' && actionType !== 'details' && actionType !== 'terminal') {
+        if (actionType !== 'open' && actionType !== 'download' && actionType !== 'share' && actionType !== 'get_link' && actionType !== 'rename' && actionType !== 'copy' && actionType !== 'move' && actionType !== 'delete' && actionType !== 'details' && actionType !== 'terminal' && actionType !== 'copy_path') {
             return;
         }
         firstPath = AppState.currentPath;
@@ -454,6 +457,17 @@ async function handleAction(actionType) {
         case 'favorite': {
             if (!firstItem || !firstItem.is_dir) return;
             await toggleFavorite(firstItem.path);
+            break;
+        }
+        case 'copy_path': {
+            if (count > 1) {
+                showToast('Selecione apenas 1 item para copiar o caminho.', 'warning');
+                return;
+            }
+            const displayPath = !firstPath ? '/' : ('/' + String(firstPath).replace(/\\/g, '/').replace(/^\/+/, ''));
+            if (typeof copyTextToClipboard === 'function') {
+                copyTextToClipboard(displayPath, 'Caminho copiado para a área de transferência');
+            }
             break;
         }
         case 'extract': {
@@ -1042,6 +1056,9 @@ document.addEventListener('DOMContentLoaded', () => {
             
             const btnDelete = document.getElementById('ctx-btn-delete');
             if (btnDelete) btnDelete.style.display = 'none'; // Evita excluir a pasta atual
+
+            const btnCopyPath = document.getElementById('ctx-btn-copy-path');
+            if (btnCopyPath) btnCopyPath.style.display = 'block';
             
             const menu = document.getElementById('file-context-menu');
             if (!menu) return;

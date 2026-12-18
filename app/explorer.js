@@ -349,6 +349,13 @@ async function handleFavoriteContextAction(action) {
             navigateTo(fav.path);
             if (isPhoneLayout() && typeof closeMobileDrawers === 'function') closeMobileDrawers();
             break;
+        case 'copy_path': {
+            const displayPath = !fav.path ? '/' : ('/' + String(fav.path).replace(/\\/g, '/').replace(/^\/+/, ''));
+            if (typeof copyTextToClipboard === 'function') {
+                copyTextToClipboard(displayPath, 'Caminho copiado para a área de transferência');
+            }
+            break;
+        }
         case 'alias': {
             const label = await AppDialog.prompt(
                 `Alias para "${fav.name}" na barra lateral (deixe em branco para usar o nome original):`,
