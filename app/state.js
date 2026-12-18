@@ -90,6 +90,11 @@ function showToast(message, type = 'info', duration = 3500, action = null) {
     }, duration);
 }
 
+/** Abre o Modo TV na pasta atual (mesma aba; a saída volta para cá). */
+function openTvMode() {
+    window.location.href = 'tv.php' + (AppState.currentPath ? '?path=' + encodeURIComponent(AppState.currentPath) : '');
+}
+
 function navigateTo(targetPath) {
     AppState.currentPath = targetPath.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
     localStorage.setItem('kw_explorer_path', AppState.currentPath);

@@ -12,4 +12,8 @@
         <span class="mobile-nav-icon">ℹ️</span>
         <span>Detalhes <span id="mobile-badge-count" style="display:none; background:var(--accent-success); color:#000; padding:1px 5px; border-radius:10px; font-size:10px;">0</span></span>
     </button>
+    <button class="mobile-nav-item" id="mobile-nav-tv" onclick="openTvMode()">
+        <span class="mobile-nav-icon">📺</span>
+        <span>Modo TV</span>
+    </button>
 </nav>

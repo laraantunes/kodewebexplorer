@@ -32,5 +32,20 @@
                 }
             ]
         }
-    }
+    },
+    "shortcuts": [
+        {
+            "name": "Modo TV",
+            "short_name": "Modo TV",
+            "description": "Tela cheia para TV, teclado e controle",
+            "url": "./tv.php",
+            "icons": [
+                {
+                    "src": "logo.svg",
+                    "type": "image/svg+xml",
+                    "sizes": "any"
+                }
+            ]
+        }
+    ]
 }
