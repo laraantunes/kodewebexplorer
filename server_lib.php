@@ -33,7 +33,7 @@ function kwx_server_info() {
     }
     return [
         'version' => $version,
-        'can_update' => PHP_OS_FAMILY === 'Windows',
+        'can_update' => true,
         'update' => $update,
     ];
 }
@@ -65,12 +65,18 @@ function kwx_server_latest_version($userAgent) {
 }
 
 /**
- * Inicia a tarefa agendada que roda o update.ps1 como sistema. O serviço não instala nada sozinho:
- * ele só tem permissão de iniciar essa tarefa. O comando vai codificado porque o nome tem acentos.
+ * Pede a atualização ao sistema. O serviço não instala nada sozinho:
+ * - Windows: inicia a tarefa agendada que roda o update.ps1 como sistema (o serviço só pode iniciá-la).
+ *   O comando vai codificado porque o nome da tarefa tem acentos.
+ * - Linux: cria o arquivo update-request na pasta de dados; a unidade kodeweb-explorer-update.path
+ *   do systemd vê o arquivo e roda o update.sh como root.
  */
 function kwx_server_start_update() {
     if (PHP_OS_FAMILY !== 'Windows') {
-        throw new Exception('A atualização do Server pelo Explorer ainda não está disponível neste sistema.');
+        if (@file_put_contents(kwx_data_dir() . '/update-request', gmdate('c') . "\n") === false) {
+            throw new Exception('Não foi possível pedir a atualização: a pasta de dados não aceitou o arquivo update-request.');
+        }
+        return;
     }
     $ps = "\$ErrorActionPreference = 'Stop'\n"
         . "\$out = & schtasks.exe /Run /TN '" . KWX_SERVER_TASK . "' 2>&1\n"

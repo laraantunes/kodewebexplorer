@@ -533,7 +533,7 @@ function watchServerUpdate(startedAt, latest) {
             return;
         }
         if (Date.now() > deadline) {
-            setServerUpdating('⚠️', 'A atualização está demorando mais que o normal. Confira o registro em logs\\update.log, na pasta de dados do Server.', [
+            setServerUpdating('⚠️', 'A atualização está demorando mais que o normal. Confira o registro update.log, na pasta logs dos dados do Server.', [
                 { label: 'Recarregar', primary: true, onClick: () => window.location.reload() }
             ]);
             return;
