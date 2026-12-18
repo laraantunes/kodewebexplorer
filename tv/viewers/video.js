@@ -123,6 +123,20 @@
         const onLeave = () => save(true);
         window.addEventListener('pagehide', onLeave);
 
+        // Central de mídia do sistema (teclas de mídia do teclado e de alguns controles remotos)
+        if ('mediaSession' in navigator) {
+            const ms = navigator.mediaSession;
+            const set = (a, fn) => { try { ms.setActionHandler(a, fn); } catch (e) { /* ação não suportada */ } };
+            try { ms.metadata = new MediaMetadata({ title: item.name.replace(/\.[^.]+$/, ''), album: TV.fmt.folderLabel(TV.fmt.parentOf(item.path)), artist: 'KodeWeb Explorer' }); } catch (e) { /* sem MediaMetadata */ }
+            set('play', () => { if (TV.media.first()) video.play().catch(() => {}); });
+            set('pause', () => { if (TV.media.first()) video.pause(); });
+            set('seekbackward', () => skip(-SKIP));
+            set('seekforward', () => skip(SKIP));
+            set('previoustrack', null);
+            set('nexttrack', () => sh.go(1, 'video'));
+            set('stop', null);
+        }
+
         return {
             stage, controls, timeline: tl.el,
             hints: [{ k: 'Enter', p: 'A', label: 'Pausar' }, { k: '← →', label: '10 s' }, { k: '↓', label: 'Controles' }],
@@ -130,6 +144,7 @@
             first: () => playBtn,
             status: () => '',
             ok: toggle,
+            media: true,
             // Outra tela por cima (busca, pasta): o vídeo pausa
             onHide() { video.pause(); },
             onKey(cmd) {
@@ -142,6 +157,12 @@
                 done = true;
                 clearTimeout(nextTimer);
                 window.removeEventListener('pagehide', onLeave);
+                // A central de mídia volta para a música (se houver)
+                if (TV.player && TV.player.item) TV.player.claimSession();
+                else if ('mediaSession' in navigator) {
+                    navigator.mediaSession.metadata = null;
+                    ['play', 'pause', 'seekbackward', 'seekforward', 'nexttrack'].forEach((a) => { try { navigator.mediaSession.setActionHandler(a, null); } catch (e) { /* nada */ } });
+                }
                 save(true);
                 video.pause();
                 video.removeAttribute('src');

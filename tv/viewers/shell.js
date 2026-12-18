@@ -227,6 +227,10 @@
             if (cmd !== 'ok' && cmd !== 'hold') showChrome();
             if (cmd === 'prev' || cmd === 'next') { go(cmd === 'next' ? 1 : -1); return true; }
             if (cmd === 'info') { TV.actions.details(st.item); return true; }
+            // Teclas de mídia do controle remoto valem com o cursor em qualquer lugar do visualizador
+            if (cmd === 'play' && st.impl && st.impl.media) { if (TV.media.first()) st.impl.ok(); return true; }
+            if ((cmd === 'ff' || cmd === 'rw') && st.impl && st.impl.media) { st.impl.onKey(cmd === 'ff' ? 'right' : 'left', e); return true; }
+            if (cmd === 'play' || cmd === 'ff' || cmd === 'rw') return false;
             if (onStage) {
                 if (st.slide && (cmd === 'left' || cmd === 'right')) scheduleSlide();
                 if (st.impl && st.impl.onKey && st.impl.onKey(cmd, e)) return true;

@@ -136,6 +136,13 @@ function initKeyboardShortcuts() {
     });
 
     document.addEventListener('keydown', (e) => {
+        // Shift+F11: Modo TV (tela cheia para TV, teclado e controle)
+        if (e.key === 'F11' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+            e.preventDefault();
+            openTvMode();
+            return;
+        }
+
         // Atalho Ctrl+P ou Cmd+P para Ir para Caminho
         if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
             e.preventDefault();

@@ -17,8 +17,43 @@ O **KodeWeb Explorer** é uma ferramenta focada e extremamente leve para navega�
 - **Links Compartilhados**: Gere links públicos para arquivos e pastas, com validade, senha opcional e permissão para baixar. Na tela **Links compartilhados** é possível ver os acessos, renovar e revogar.
 - **Lixeira**: Itens excluídos vão para a lixeira e podem ser restaurados por 30 dias (ou desfeitos direto no aviso).
 - **Abrir na IDE**: Com a [KodeWeb IDE](https://github.com/laraantunes/kodeweb) instalada ao lado (pasta `kodeweb`), ou com `IDE_URL` definido no `.env`, o menu de contexto dos arquivos abre o arquivo direto na IDE.
+- **Modo TV**: Interface em tela cheia para TV, com teclado, controle remoto, mouse ou controle de videogame. Fotos, vídeos, músicas, PDFs e textos abrem em tela cheia (veja abaixo).
 - **Leveza Absoluta**: Não utiliza Composer nem extensões pesadas do PHP. 
 - **Auto-Updater**: Atualização integrada com as *releases* do repositório no GitHub para manter a ferramenta sempre na última versão com apenas um clique!
+
+## 📺 Modo TV
+
+Uma interface à parte (`tv.php`), feita para a TV da sala: tudo é alcançável só com as **setas, Enter e Backspace**.
+
+- **Para entrar:** botão **📺 Modo TV** no topo do Explorer (ou no menu do celular), atalho **Shift+F11** ou o atalho "Modo TV" do aplicativo instalado. Ele abre na pasta em que você estava, e **Sair** volta para o Explorer na pasta da tela.
+- **Início:** continuar assistindo (vídeos que pararam no meio), pastas favoritas, recentes deste aparelho e as pastas da raiz.
+- **Pastas:** grade ou lista, filtro por tipo, ordenação, pular para a letra, marcar itens e ações (favoritas e link de compartilhamento com QR code). O Modo TV não renomeia, move nem exclui: isso fica no Explorer.
+- **Fotos:** zoom com mapa da posição, girar e apresentação (3, 5 ou 10 segundos por foto, em **Locais**).
+- **Vídeos:** legendas `.srt` e `.vtt` com o mesmo nome do vídeo (por exemplo `Filme.srt` ou `Filme.pt-BR.srt`), e o ponto onde parou fica guardado para continuar depois, em qualquer aparelho. O próximo vídeo da pasta começa sozinho.
+- **Músicas:** a pasta vira uma fila que continua tocando pelas outras telas, com as teclas de mídia do teclado e do controle remoto.
+- **PDF e textos:** página a página com zoom; textos e código com números de linha (até 2 MB).
+- **Busca:** teclado na tela ou o do computador, na pasta atual ou em tudo, sem diferença de acentos.
+
+| Ação | Teclado / controle remoto | Controle de videogame |
+|---|---|---|
+| Mover o cursor | Setas | Direcional ou analógico |
+| Abrir / confirmar | Enter | A |
+| Voltar | Backspace (Voltar no controle remoto) | B |
+| Voltar ao Início | Backspace segurado | B segurado |
+| Ações do item | Enter segurado | Y |
+| Marcar | Espaço | X |
+| Locais e Buscar | M e / | Start e Select |
+| Item anterior / próximo, tipo mostrado na pasta | [ e ] | LB e RB |
+| Zoom | + e − | LT e RT |
+| Pausar / tocar | Enter, Espaço ou Play/Pause | A ou X |
+
+O mouse também funciona: mover leva o cursor, o clique abre e o botão direito abre as ações. A tecla **?** mostra todos os atalhos.
+
+**Requisitos e dados:**
+- As miniaturas de fotos usam a extensão **GD** do PHP (já vem na imagem Docker). As de vídeos precisam do **ffmpeg**: no Docker, construa com `WITH_FFMPEG=1` no `.env`; fora dele, o ffmpeg é encontrado no `PATH` ou em `FFMPEG_PATH` no `.env`. Sem eles, aparecem ícones no lugar.
+- As miniaturas ficam em `data/thumbs` (até cerca de 300 MB; as mais antigas saem sozinhas). O ponto de cada vídeo fica em `data/tv_state.json`, por usuário e workspace.
+- O leitor de PDF (PDF.js) é carregado da internet (cdnjs) quando um PDF abre.
+- Na TV, use o navegador da própria TV (LG webOS 22 ou Samsung Tizen 6.5 em diante, de 2021–2022 para cá) ou um computador ligado nela. Alguns navegadores só entram em tela cheia depois de um clique ou de Enter na tela de entrada; F11 também funciona.
 
 ## 🛠️ Instalação
 

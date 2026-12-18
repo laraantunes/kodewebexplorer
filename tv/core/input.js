@@ -16,9 +16,18 @@
         '[': 'prev', ']': 'next', MediaTrackPrevious: 'prev', MediaTrackNext: 'next',
         '+': 'zoomin', '=': 'zoomin', '-': 'zoomout',
         i: 'info', I: 'info',
+        MediaPlayPause: 'play', MediaPlay: 'play', MediaPause: 'play', MediaFastForward: 'ff', MediaRewind: 'rw',
     };
-    // Controles remotos: LG webOS (461) e Samsung Tizen (10009) mandam o Voltar como código
-    const CODES = { 461: 'back', 10009: 'back', 13: 'ok' };
+    // Controles remotos: LG webOS (461) e Samsung Tizen (10009) mandam o Voltar como código;
+    // Play/Pause 415/19 (e 10252 no Tizen), avançar 417, voltar 412
+    const CODES = { 461: 'back', 10009: 'back', 13: 'ok', 415: 'play', 19: 'play', 10252: 'play', 417: 'ff', 412: 'rw' };
+
+    // Uma tecla de mídia pode chegar duas vezes: como tecla e como ação da central de mídia do sistema.
+    // Vale a primeira; a outra, em menos de 400 ms, é ignorada.
+    TV.media = {
+        at: 0,
+        first() { const n = Date.now(); if (n - this.at < 400) return false; this.at = n; return true; },
+    };
 
     let okTimer = 0, okHeld = false, okDown = false;
     let backTimer = 0, backHeld = false, backDown = false;
@@ -45,6 +54,9 @@
             case 'menu': TV.places.toggle(); return true;
             case 'search': TV.openSearch(); return true;
             case 'help': TV.help.open(); return true;
+            // Fora do vídeo e da música, Play/Pause controla a música que estiver tocando
+            case 'play': if (TV.player && TV.player.item && TV.media.first()) TV.player.toggle(); return true;
+            case 'ff': case 'rw': if (TV.player && TV.player.item) TV.player.seek(cmd === 'ff' ? 10 : -10); return true;
         }
         return false;
     }

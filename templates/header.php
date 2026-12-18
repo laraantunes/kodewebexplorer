@@ -38,7 +38,7 @@
         <button class="top-btn" onclick="openNewItemModal('file')" title="Criar Novo Arquivo de Texto / Código Aqui">
             <span>📄+</span> <span class="btn-label">Arquivo</span>
         </button>
-        <button class="top-btn" onclick="openTvMode()" title="Modo TV: tela cheia para TV, teclado e controle">
+        <button class="top-btn" onclick="openTvMode()" title="Modo TV: tela cheia para TV, teclado e controle (Shift+F11)">
             <span>📺</span> <span class="btn-label">Modo TV</span>
         </button>
         <button class="top-btn" onclick="openOptionsModal()" title="Opções">

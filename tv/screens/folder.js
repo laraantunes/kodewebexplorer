@@ -16,6 +16,7 @@
     const SORTS = [['name', 'Nome'], ['recent', 'Mais recentes'], ['size', 'Tamanho'], ['kind', 'Tipo']];
     const KIND_ORDER = { folder: 0, image: 1, video: 2, audio: 3, pdf: 4, doc: 5, text: 6, other: 7 };
     const BUFFER_ROWS = 3;
+    const ord = (k) => (k in KIND_ORDER ? KIND_ORDER[k] : 9);
 
     const fold = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const collator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
@@ -33,7 +34,7 @@
             let d = 0;
             if (by === 'recent') d = (b.modified || 0) - (a.modified || 0);
             else if (by === 'size') d = (b.size || 0) - (a.size || 0);
-            else if (by === 'kind') d = (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9) || String(a.ext).localeCompare(String(b.ext));
+            else if (by === 'kind') d = ord(a.kind) - ord(b.kind) || String(a.ext).localeCompare(String(b.ext));
             return d || collator.compare(a.name, b.name);
         });
         return out;

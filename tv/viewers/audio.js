@@ -92,8 +92,8 @@
         const folder = fmt.folderLabel(fmt.parentOf(it.path));
         navigator.mediaSession.metadata = new MediaMetadata({ title: it.name.replace(/\.[^.]+$/, ''), album: folder, artist: 'KodeWeb Explorer' });
         const set = (a, fn) => { try { navigator.mediaSession.setActionHandler(a, fn); } catch (e) { /* ação não suportada */ } };
-        set('play', () => audio.play().catch(() => {}));
-        set('pause', () => audio.pause());
+        set('play', () => { if (TV.media.first()) audio.play().catch(() => {}); });
+        set('pause', () => { if (TV.media.first()) audio.pause(); });
         set('previoustrack', () => player.prev());
         set('nexttrack', () => player.next());
         set('seekbackward', () => player.seek(-SKIP));
@@ -128,6 +128,7 @@
         if (it) TV.viewer.open(it, { list: st.list });
     }
     player.openNowPlaying = openNowPlaying;
+    player.claimSession = () => { if (player.item) session(player.item); };
     player.paintMini = paintMini;
 
     // ---------------------------------------------------------------- o visualizador de música
@@ -189,6 +190,7 @@
             canHide: () => false,
             first: () => playBtn,
             ok: () => player.toggle(),
+            media: true,
             onList: (list) => { if (player.item && player.item.path === item.path) player.requeue(list); },
             onKey(cmd) {
                 if (cmd === 'left' || cmd === 'right') { player.seek(cmd === 'right' ? SKIP : -SKIP); return true; }

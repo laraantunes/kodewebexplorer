@@ -17,7 +17,7 @@
         ['Item anterior / próximo (item aberto)', '[ e ]', 'LB e RB'],
         ['Foto anterior / próxima, página do PDF', '← e →', 'Direcional'],
         ['Vídeo e música: voltar / avançar 10 s', '← e →', 'Direcional'],
-        ['Vídeo e música: pausar e tocar', 'Enter ou Espaço', 'A ou X'],
+        ['Vídeo e música: pausar e tocar', 'Enter, Espaço ou Play/Pause', 'A ou X'],
         ['Controles e "Nesta pasta" (item aberto)', '↓', 'Direcional'],
         ['Zoom (foto, PDF, texto)', '+ e −', 'LT e RT'],
         ['Detalhes (no item aberto)', 'I', 'Y › Detalhes'],
