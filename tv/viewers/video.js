@@ -130,6 +130,8 @@
             first: () => playBtn,
             status: () => '',
             ok: toggle,
+            // Outra tela por cima (busca, pasta): o vídeo pausa
+            onHide() { video.pause(); },
             onKey(cmd) {
                 if (cmd === 'left' || cmd === 'right') { skip(cmd === 'right' ? SKIP : -SKIP); return true; }
                 if (cmd === 'mark') { toggle(); return true; }

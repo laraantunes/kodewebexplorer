@@ -73,7 +73,7 @@
             first: () => hit,
             onKey, onBack, onFocus,
             onShow() { showChrome(); },
-            onHide() { stopSlides(); document.body.classList.remove('tv-immersive'); },
+            onHide() { stopSlides(); document.body.classList.remove('tv-immersive'); if (st.impl && st.impl.onHide) st.impl.onHide(); },
             destroy() {
                 stopSlides();
                 clearTimeout(st.hideTimer);

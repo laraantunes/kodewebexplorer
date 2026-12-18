@@ -60,10 +60,16 @@
         let cmd = KEYS[e.key] || CODES[e.keyCode];
         // Letras e números: nas pastas, pulam para o primeiro nome com aquela inicial
         if (!cmd && /^[\p{L}\p{N}]$/u.test(e.key)) cmd = 'letter';
+        const top = TV.router.top();
+        const wantsText = !!(top && top.wantsText);
+        // Na busca, qualquer caractere digita (ponto, vírgula, traço...)
+        if (!cmd && wantsText && e.key.length === 1) cmd = 'char';
         if (!cmd) return;
         if (typing(e) && cmd !== 'up' && cmd !== 'down' && e.key !== 'Escape' && e.key !== 'Enter') return;
         e.preventDefault();
         hideCursor();
+        // Na busca, Backspace apaga na hora e repete segurado (não volta ao Início)
+        if (wantsText && e.key === 'Backspace') { dispatch('back', e); return; }
         // Tecla segurada repete só as setas
         if (e.repeat && !REPEAT[cmd] && cmd !== 'ok' && cmd !== 'back' && cmd !== 'letter') return;
 

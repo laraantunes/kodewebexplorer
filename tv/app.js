@@ -19,10 +19,6 @@
         if (await TV.confirm({ title: 'Sair do Modo TV?', text: 'O Explorer abre na pasta em que você estava.', ok: 'Sair', cancel: 'Ficar' })) TV.exit();
     };
 
-    TV.openSearch = function () {
-        TV.toast('A busca do Modo TV ainda não está pronta. Use Locais ou as pastas.');
-    };
-
     // ---------------------------------------------------------------- entrada: o navegador só deixa entrar em tela cheia depois de um gesto
     const gateEl = document.getElementById('tv-gate');
     TV.gate = {

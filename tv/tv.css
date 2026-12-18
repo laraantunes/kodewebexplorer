@@ -476,3 +476,37 @@ body.tv-has-mp .tv-hints { right: min(21rem, 32vw); }
 .tv-mp-state { font-size: .78rem; color: var(--muted); white-space: nowrap; }
 .tv-mp-bar { position: absolute; left: 0; right: 0; top: 0; height: .15rem; background: rgba(255, 255, 255, .08); }
 .tv-mp-fill { height: 100%; width: 0; background: var(--ok); }
+
+/* ---------------------------------------------------------------- busca */
+.tv-search { display: flex; flex-direction: column; height: 100%; }
+.tv-sbody { flex: 1; min-height: 0; display: flex; }
+.tv-sleft {
+    flex: none; width: 27rem; flex-shrink: 0; padding: 1.5rem 1.5rem 1.5rem var(--gutter); display: flex; flex-direction: column; gap: 1rem;
+    border-right: 1px solid var(--panel-2);
+}
+.tv-sleft .tv-small { margin: 0; line-height: 1.45; }
+.tv-sq {
+    display: flex; align-items: center; gap: .6rem; height: 3.4rem; padding: 0 1rem; border-radius: .8rem;
+    background: var(--panel); border: 1px solid var(--line-2); font-size: 1.35rem; font-weight: 700; min-width: 0;
+}
+.tv-sq .tv-icon { width: 1.3rem; height: 1.3rem; color: var(--muted); }
+.tv-sq-text { white-space: pre; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tv-sq.is-empty .tv-sq-text::before { content: "Nome do arquivo ou pasta"; color: var(--muted); font-weight: 500; font-size: 1.05rem; }
+.tv-sq-caret { width: .12rem; height: 1.6rem; background: var(--accent); flex-shrink: 0; animation: tv-blink 1s steps(1) infinite; }
+.tv-sq.is-empty .tv-sq-caret { order: -1; margin-left: -.3rem; }
+html.tv-rm .tv-sq-caret { animation: none; }
+@keyframes tv-blink { 50% { opacity: 0; } }
+.tv-kb { display: grid; grid-template-columns: repeat(6, 1fr); gap: .4rem; }
+.tv-key {
+    border: 0; height: 2.6rem; border-radius: .55rem; background: var(--panel-2); font-size: 1.15rem; font-weight: 700;
+    display: grid; place-items: center; text-transform: uppercase;
+}
+.tv-key.is-wide { grid-column: span 2; font-size: 1rem; text-transform: none; }
+.tv-key.is-soft { background: var(--line); }
+.tv-sright { flex: 1; }
+.tv-sright .tv-content { padding-top: 1.5rem; }
+.tv-sgrid { grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); }
+.tv-sgrid:empty, .tv-srecent[hidden] { display: none; }
+.tv-srecent { max-width: 40rem; }
+.tv-srecent-title { margin: 0 0 .3rem; font-size: 1.1rem; font-weight: 700; color: var(--soft); }
+.tv-chip-sep { width: 1px; align-self: stretch; background: var(--line-2); margin: 0 .3rem; }

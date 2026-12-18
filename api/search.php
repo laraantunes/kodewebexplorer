@@ -2,6 +2,8 @@
 // api/search.php - Busca recursiva por arquivos e pastas
 require_once __DIR__ . '/base.php';
 require_once dirname(__DIR__) . '/media_lib.php';
+// A long search must not hold the session lock (thumbnails and other requests would wait)
+session_write_close();
 
 try {
     $query = trim($_GET['query'] ?? $_POST['query'] ?? '');
@@ -62,7 +64,12 @@ function search_recursive($dir, $q, &$results, $max) {
                 'is_dir' => $isDir,
                 'size_formatted' => format_size($size),
                 'modified' => $mtime ? date('d/m/Y H:i', $mtime) : '-',
-                'ext' => $isDir ? '' : strtolower(pathinfo($item, PATHINFO_EXTENSION))
+                'ext' => $ext = $isDir ? '' : strtolower(pathinfo($item, PATHINFO_EXTENSION)),
+                // Used by the TV mode (thumbnails and viewers)
+                'kind' => kwx_kind_of($ext, $isDir),
+                'size' => (int)$size,
+                'mtime' => (int)$mtime,
+                'thumb' => !$isDir && kwx_can_thumb($ext),
             ];
             if (count($results) >= $max) break;
         }
