@@ -155,40 +155,105 @@
     // ---------------------------------------------------------------- controle de videogame (Gamepad API)
     // Botões do mapeamento padrão: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 Select, 9 Start, 12-15 direcional
     const PAD = { 0: 'ok', 1: 'back', 2: 'mark', 3: 'hold', 4: 'prev', 5: 'next', 6: 'zoomout', 7: 'zoomin', 8: 'search', 9: 'menu', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+    const PAD_KEYS = Object.keys(PAD);
     const REPEAT = { up: 1, down: 1, left: 1, right: 1 };
-    let padTimer = 0;
+    let padTimer = 0, scanTimer = 0, padActive = false;
     const was = {}, nextAt = {}, downAt = {};
-    function pollPad() {
-        const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter((g) => g && g.connected) : [];
-        if (!pads.length) { clearInterval(padTimer); padTimer = 0; TV.setPad(false); return; }
-        const gp = pads[0];
-        const ax = gp.axes || [];
-        const now = Date.now();
-        Object.keys(PAD).forEach((b) => {
-            const cmd = PAD[b];
-            let pressed = !!(gp.buttons[b] && gp.buttons[b].pressed);
-            if (b === '12' && ax[1] < -0.6) pressed = true;
-            if (b === '13' && ax[1] > 0.6) pressed = true;
-            if (b === '14' && ax[0] < -0.6) pressed = true;
-            if (b === '15' && ax[0] > 0.6) pressed = true;
-            if (TV.gate && TV.gate.waiting) { if (pressed && !was[b] && cmd === 'ok') TV.gate.open(); was[b] = pressed; return; }
-            if (pressed && !was[b]) {
-                downAt[b] = now;
-                nextAt[b] = now + 380;
-                hideCursor();
-                if (cmd !== 'back') dispatch(cmd);
-            } else if (pressed && was[b]) {
-                if (REPEAT[cmd] && now >= nextAt[b]) { nextAt[b] = now + 110; dispatch(cmd); }
-                // B segurado: volta ao Início
-                if (cmd === 'back' && downAt[b] && now - downAt[b] >= BACK_HOLD_MS) { downAt[b] = 0; dispatch('home'); }
-            } else if (!pressed && was[b] && cmd === 'back' && downAt[b]) {
-                dispatch('back');
-            }
-            was[b] = pressed;
-        });
+
+    function getPads() {
+        if (!navigator.getGamepads) return [];
+        try { return Array.from(navigator.getGamepads()).filter((g) => g && g.connected); }
+        catch (e) { return []; }
     }
-    function startPad() {
+
+    function readPadButton(gp, b) {
+        const btn = gp.buttons && gp.buttons[b];
+        if (btn && (btn.pressed || btn.value > 0.5)) return true;
+        const ax = gp.axes || [];
+        if (b === '12' && ax[1] < -0.55) return true;
+        if (b === '13' && ax[1] > 0.55) return true;
+        if (b === '14' && ax[0] < -0.55) return true;
+        if (b === '15' && ax[0] > 0.55) return true;
+        if (gp.mapping !== 'standard') {
+            // Alguns drivers X-Input (Android / OTG / Linux) mapeiam o D-Pad em axes[6]/axes[7]
+            if (ax.length >= 8) {
+                if (b === '14' && ax[6] < -0.55) return true;
+                if (b === '15' && ax[6] > 0.55) return true;
+                if (b === '12' && ax[7] < -0.55) return true;
+                if (b === '13' && ax[7] > 0.55) return true;
+            }
+            // Outros drivers expõem o D-Pad como hat-switch em axes[9] (-1..+1, neutro > 1.1)
+            if (ax.length >= 10 && ax[9] >= -1.05 && ax[9] <= 1.05) {
+                if (b === '12' && (ax[9] <= -0.65 || ax[9] >= 0.9)) return true;
+                if (b === '15' && ax[9] >= -0.8 && ax[9] <= -0.05) return true;
+                if (b === '13' && ax[9] >= -0.25 && ax[9] <= 0.5) return true;
+                if (b === '14' && ax[9] >= 0.35 && ax[9] <= 1.05) return true;
+            }
+        }
+        return false;
+    }
+
+    function clearPadState() {
+        for (const k in was) delete was[k];
+        for (const k in nextAt) delete nextAt[k];
+        for (const k in downAt) delete downAt[k];
+    }
+
+    function stopPad() {
+        if (padTimer) { clearInterval(padTimer); padTimer = 0; }
+        if (padActive) { padActive = false; TV.setPad(false); }
+        clearPadState();
+        startScan();
+    }
+
+    function startScan() {
+        if (!navigator.getGamepads || scanTimer || padTimer) return;
+        scanTimer = setInterval(scanPads, 500);
+    }
+
+    function scanPads() {
+        if (getPads().length) startPad(true);
+    }
+
+    function pollPad() {
+        const pads = getPads();
+        if (!pads.length) { stopPad(); return; }
+        const now = Date.now();
+        for (let i = 0; i < pads.length; i++) {
+            const gp = pads[i];
+            for (let j = 0; j < PAD_KEYS.length; j++) {
+                const b = PAD_KEYS[j];
+                const k = gp.index + ':' + b;
+                const cmd = PAD[b];
+                const pressed = readPadButton(gp, b);
+                if (TV.gate && TV.gate.waiting) {
+                    if (pressed && !was[k] && (cmd === 'ok' || cmd === 'menu')) TV.gate.open();
+                    was[k] = pressed;
+                    continue;
+                }
+                if (pressed && !was[k]) {
+                    downAt[k] = now;
+                    nextAt[k] = now + 380;
+                    hideCursor();
+                    if (cmd !== 'back') dispatch(cmd);
+                } else if (pressed && was[k]) {
+                    if (REPEAT[cmd] && now >= nextAt[k]) { nextAt[k] = now + 110; dispatch(cmd); }
+                    // B segurado: volta ao Início
+                    if (cmd === 'back' && downAt[k] && now - downAt[k] >= BACK_HOLD_MS) { downAt[k] = 0; dispatch('home'); }
+                } else if (!pressed && was[k] && cmd === 'back' && downAt[k]) {
+                    dispatch('back');
+                }
+                was[k] = pressed;
+            }
+        }
+    }
+
+    function startPad(announce) {
+        if (scanTimer) { clearInterval(scanTimer); scanTimer = 0; }
+        const first = !padActive;
+        padActive = true;
         TV.setPad(true);
+        if (first && announce) TV.toast('Controle conectado');
         if (!padTimer) padTimer = setInterval(pollPad, 50);
     }
 
@@ -200,7 +265,12 @@
         document.addEventListener('contextmenu', onContextMenu);
         // Um clique nunca deixa o foco nativo num botão (o Enter seguinte acionaria duas vezes)
         document.addEventListener('mousedown', (e) => { if (e.target.closest && e.target.closest('.tv-f')) e.preventDefault(); });
-        window.addEventListener('gamepadconnected', () => { startPad(); TV.toast('Controle conectado'); });
+        window.addEventListener('gamepadconnected', () => startPad(true));
+        window.addEventListener('gamepaddisconnected', () => { if (!getPads().length) stopPad(); });
+        window.addEventListener('focus', scanPads);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) scanPads(); });
+        if (getPads().length) startPad(false);
+        else startScan();
         idle = setTimeout(hideCursor, CURSOR_IDLE_MS);
     }
 
