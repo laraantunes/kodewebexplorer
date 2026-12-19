@@ -79,10 +79,13 @@
                 clearTimeout(st.hideTimer);
                 document.body.classList.remove('tv-immersive');
                 if (st.impl && st.impl.destroy) st.impl.destroy();
-                el.removeEventListener('mousemove', showChrome);
+                el.removeEventListener('mousemove', onActivity);
+                el.removeEventListener('touchstart', onActivity);
             },
         };
-        el.addEventListener('mousemove', () => showChrome());
+        const onActivity = () => showChrome();
+        el.addEventListener('mousemove', onActivity);
+        el.addEventListener('touchstart', onActivity, { passive: true });
 
         // ------------------------------------------------------------ o que a tela mostra
         const sh = {

@@ -16,6 +16,17 @@
         if (!cur || !cur.isConnected || !usable(cur)) { ring.classList.remove('on'); return; }
         const t = target(cur);
         const r = t.getBoundingClientRect();
+        // Se o item saiu da área visível durante uma rolagem (ex.: toque no celular), esconde a moldura
+        const v = t.closest('.tv-scroll');
+        if (v) {
+            const c = v.getBoundingClientRect();
+            if (r.bottom <= c.top + 2 || r.top >= c.bottom - 2) { ring.classList.remove('on'); return; }
+        }
+        const hz = t.closest('.tv-shelf');
+        if (hz) {
+            const c = hz.getBoundingClientRect();
+            if (r.right <= c.left + 2 || r.left >= c.right - 2) { ring.classList.remove('on'); return; }
+        }
         const pad = t === cur && cur.classList.contains('tv-tile') ? 4 : (cur.dataset.ringPad ? Number(cur.dataset.ringPad) : 4);
         const radius = parseFloat(getComputedStyle(t).borderTopLeftRadius) || 0;
         ring.classList.toggle('anim', !!anim && ring.classList.contains('on'));

@@ -167,12 +167,13 @@
         function measure() {
             const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
             const W = vwrap.clientWidth;
+            const narrow = window.innerWidth <= 720;
             if (st.view === 'grid') {
-                const gap = 1.25 * rem, minW = 12.5 * rem;
+                const gap = (narrow ? 0.85 : 1.25) * rem, minW = (narrow ? 9.5 : 12.5) * rem;
                 st.cols = Math.max(1, Math.floor((W + gap) / (minW + gap)));
                 st.tileW = (W - gap * (st.cols - 1)) / st.cols;
                 st.tileH = st.tileW * 10 / 16 + 3.1 * rem;
-                st.rowGap = 1.6 * rem;
+                st.rowGap = (narrow ? 1.1 : 1.6) * rem;
                 st.colGap = gap;
             } else {
                 st.cols = 1;
