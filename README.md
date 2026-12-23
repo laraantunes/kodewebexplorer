@@ -10,6 +10,7 @@ O **KodeWeb Explorer** é uma ferramenta focada e extremamente leve para navega�
 - **Compactar e Extrair**: Compacte a seleção em um `.zip` e use **Extrair aqui** em arquivos `.zip` (o conteúdo vai para uma pasta nova; caminhos que tentariam sair dela são recusados).
 - **Ordenar e Filtrar**: Ordene por nome, tamanho, tipo ou data e filtre por tipo (pastas, imagens, código, documentos...). A escolha fica lembrada em cada pasta.
 - **Navegação Visual Intuitiva**: Explore as pastas do seu sistema com uma hierarquia limpa.
+- **Tema da Interface**: Escuro, claro ou automático (acompanha o sistema), em **Opções › Interface**.
 - **Pastas Favoritas**: Fixe pastas no topo da barra lateral pelo menu de contexto.
 - **Visualizador e Editor Integrados**: Imagens, áudio, vídeo, PDF, planilhas, documentos do Word e apresentações abrem no navegador. Código abre com destaque de sintaxe para dezenas de linguagens e pode ser editado e salvo (`Ctrl+S`).
 - **Prévia de Markdown**: Arquivos `.md` abrem formatados (com o conteúdo higienizado), com botão para alternar entre a prévia e o código.

@@ -25,7 +25,7 @@
                 <label class="kwx-share-check" id="share-new-zip-row"><input type="checkbox" id="share-new-zip"> Permitir baixar a pasta em .zip</label>
                 <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px;">
                     <button type="button" class="btn-detail" onclick="hideNewShareForm()">Cancelar</button>
-                    <button type="submit" class="btn-action" style="background: var(--accent); color: #fff;">Criar e copiar link</button>
+                    <button type="submit" class="btn-action" style="background: var(--accent); color: var(--on-accent, #fff);">Criar e copiar link</button>
                 </div>
             </form>
             <div id="shares-list" class="kwx-manage-list">Carregando...</div>

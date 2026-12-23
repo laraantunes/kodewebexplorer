@@ -36,7 +36,7 @@
 
         <!-- Grade de Botões de Ação na Seleção -->
         <div class="details-actions-grid" id="detail-actions-grid">
-            <button class="btn-detail btn-full" id="detail-btn-open" onclick="handleAction('open')" style="background: var(--accent); color: #fff; font-weight: 600;">
+            <button class="btn-detail btn-full" id="detail-btn-open" onclick="handleAction('open')" style="background: var(--accent); color: var(--on-accent, #fff); font-weight: 600;">
                 👁️ Abrir / Visualizar
             </button>
             <button class="btn-detail" onclick="handleAction('download')">📥 Baixar ZIP</button>
@@ -45,7 +45,7 @@
             <button class="btn-detail" id="detail-btn-share" onclick="handleAction('share')">📤 Compartilhar</button>
             
             <?php if (kwx_terminal_allowed()): ?>
-            <button class="btn-detail" onclick="handleAction('terminal')" style="background: #000; color: #00ff88; border: 1px solid #333;">🖥️ Terminal</button>
+            <button class="btn-detail" onclick="handleAction('terminal')" style="background: var(--paper-2, #000); color: var(--ink-green, #00ff88); border: 1px solid var(--line-1, #333);">🖥️ Terminal</button>
             <?php endif; ?>
             <button class="btn-detail" onclick="handleAction('get_link')">🔗 Gerar Link</button>
             

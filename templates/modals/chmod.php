@@ -25,7 +25,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn-detail" onclick="closeModal('modal-chmod')">Cancelar</button>
-                <button type="submit" class="btn-action" style="background: var(--accent); color: #fff; font-weight: 600;">Aplicar</button>
+                <button type="submit" class="btn-action" style="background: var(--accent); color: var(--on-accent, #fff); font-weight: 600;">Aplicar</button>
             </div>
         </form>
     </div>

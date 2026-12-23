@@ -19,7 +19,7 @@ async function loadTreeRoot() {
     rootNode.className = 'tree-node';
     rootNode.innerHTML = `
         <div class="tree-item ${AppState.currentPath === '' ? 'active' : ''}" onclick="navigateTo('')" oncontextmenu="showTreeContextMenu(event, '')" ondragover="handleTreeDragOver(event, this)" ondragleave="handleTreeDragLeave(event, this)" ondrop="handleTreeDrop(event, '', this)">
-            <span class="tree-icon" style="color: #00ff88;">🏠</span>
+            <span class="tree-icon" style="color: var(--accent-success, #00ff88);">🏠</span>
             <span>Raiz</span>
         </div>
     `;

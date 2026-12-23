@@ -19,7 +19,7 @@
             </div>
 
             <div class="toolbar-group" id="selection-toolbar" style="display: none; transition: all 0.2s;">
-                <span class="toolbar-separator" style="color: rgba(255,255,255,0.2); font-size: 16px; user-select: none;">|</span>
+                <span class="toolbar-separator" style="color: rgb(var(--tint, 255 255 255) / 0.2); font-size: 16px; user-select: none;">|</span>
                 <button class="btn-action" id="btn-dl-selected" onclick="handleAction('download')">📥 Baixar (<span id="count-sel">0</span>)</button>
                 <button class="btn-action" onclick="handleAction('copy')">📋 Copiar</button>
                 <button class="btn-action" onclick="handleAction('move')">📦 Mover</button>

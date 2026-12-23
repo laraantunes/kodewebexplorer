@@ -57,11 +57,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>KodeWeb Explorer - Acesso</title>
     <link rel="icon" type="image/svg+xml" href="logo.svg">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="<?= kwx_asset('style.css') ?>">
+    <link rel="stylesheet" href="<?= kwx_asset('theme-light.css') ?>">
     
     <!-- PWA / Mobile Capable Configuration -->
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#140523">
+    <script src="<?= kwx_asset('app/theme.js') ?>"></script>
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="apple-touch-icon" href="logo.svg">
@@ -86,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             padding: 35px 30px;
             width: 100%;
             max-width: 400px;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+            box-shadow: 0 8px 32px rgb(var(--shadow-rgb, 0 0 0) / calc(0.6 * var(--shadow-k, 1)));
             text-align: center;
             position: relative;
             overflow: hidden;
@@ -106,11 +108,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             width: 76px;
             height: 76px;
             margin-bottom: 14px;
-            filter: drop-shadow(0 0 12px rgba(0, 255, 136, 0.35));
+            filter: drop-shadow(0 0 12px rgb(var(--accent2-rgb, 0 255 136) / 0.35));
         }
         .login-card h2 {
             margin-bottom: 6px;
-            color: #ffffff;
+            color: var(--ink-1, #ffffff);
             font-size: 22px;
             font-weight: 600;
             letter-spacing: 0.5px;
@@ -135,8 +137,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             width: 100%;
             padding: 12px 14px;
             border-radius: 6px;
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            background-color: #1d0c2c;
+            border: 1px solid rgb(var(--tint, 255 255 255) / 0.15);
+            background-color: var(--bg-input, #1d0c2c);
             color: #ffffff;
             font-size: 15px;
             font-family: 'Outfit', sans-serif;
@@ -145,11 +147,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         .form-input:focus {
             border-color: #00ff88;
-            box-shadow: 0 0 8px rgba(0, 255, 136, 0.3);
+            box-shadow: 0 0 8px rgb(var(--accent2-rgb, 0 255 136) / 0.3);
         }
         .error-message {
-            color: #ffffff;
-            background-color: rgba(255, 0, 85, 0.2);
+            color: var(--ink-1, #ffffff);
+            background-color: rgb(var(--accent3-rgb, 255 0 85) / 0.2);
             border: 1px solid #ff0055;
             font-size: 13px;
             padding: 10px;
@@ -168,17 +170,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             cursor: pointer;
             width: 100%;
             transition: transform 0.15s, box-shadow 0.2s;
-            box-shadow: 0 4px 15px rgba(189, 0, 255, 0.4);
+            box-shadow: 0 4px 15px rgb(var(--accent-rgb, 189 0 255) / 0.4);
             margin-top: 5px;
         }
         .btn-primary:hover {
-            box-shadow: 0 4px 20px rgba(189, 0, 255, 0.7);
+            box-shadow: 0 4px 20px rgb(var(--accent-rgb, 189 0 255) / 0.7);
             transform: translateY(-1px);
         }
         .footer-info {
             margin-top: 25px;
             font-size: 12px;
-            color: rgba(255, 255, 255, 0.4);
+            color: var(--ink-4, rgba(255, 255, 255, 0.4));
         }
     </style>
 </head>

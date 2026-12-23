@@ -98,7 +98,7 @@ async function openFileViewer(relPath, fallbackName = '') {
 
         sheetWrap.style.display = 'block';
         sheetTabs.style.display = 'flex';
-        sheetContent.innerHTML = '<div style="text-align:center; padding:50px; color:#fff;">📊 Carregando tabela Excel interativa via SheetJS...</div>';
+        sheetContent.innerHTML = '<div style="text-align:center; padding:50px; color:var(--ink-1, #fff);">📊 Carregando tabela Excel interativa via SheetJS...</div>';
 
         try {
             const res = await fetch(getServeUrl(relPath));
@@ -132,7 +132,7 @@ async function openFileViewer(relPath, fallbackName = '') {
         const docWrap = document.getElementById('document-wrapper');
         const docContent = document.getElementById('document-content');
         docWrap.style.display = 'block';
-        docContent.innerHTML = '<div style="text-align:center; padding:50px; color:#fff;">📘 Convertendo Word para Reading Mode com Mammoth.js...</div>';
+        docContent.innerHTML = '<div style="text-align:center; padding:50px; color:var(--ink-1, #fff);">📘 Convertendo Word para Reading Mode com Mammoth.js...</div>';
 
         try {
             const res = await fetch(getServeUrl(relPath));
@@ -250,7 +250,7 @@ async function openFileViewer(relPath, fallbackName = '') {
 
         if (!aceEditorInstance && typeof ace !== 'undefined') {
             aceEditorInstance = ace.edit("ace-editor-container");
-            aceEditorInstance.setTheme("ace/theme/dracula");
+            aceEditorInstance.setTheme(viewerAceTheme());
             aceEditorInstance.setOptions({
                 fontSize: "14px",
                 showPrintMargin: false,
@@ -528,4 +528,12 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
+});
+
+// The editor follows the interface theme (the public page has no theme.js and stays dark)
+function viewerAceTheme() {
+    return 'ace/theme/' + (window.KodeWebTheme && KodeWebTheme.isLight() ? 'chrome' : 'dracula');
+}
+document.addEventListener('kodeweb-theme', () => {
+    if (aceEditorInstance) aceEditorInstance.setTheme(viewerAceTheme());
 });

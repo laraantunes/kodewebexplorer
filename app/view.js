@@ -114,7 +114,7 @@ function renderCurrentFolder(filesToRender = null) {
         container.innerHTML = `
             <div style="grid-column: 1 / -1; text-align: center; padding: 70px 20px; color: var(--text-muted);">
                 <div style="font-size: 50px; margin-bottom: 12px; opacity: 0.6;">📭</div>
-                <h3 style="color: #fff; font-weight: 500; font-size: 16px;">Pasta vazia ou nenhum item localizado</h3>
+                <h3 style="color: var(--ink-1, #fff); font-weight: 500; font-size: 16px;">Pasta vazia ou nenhum item localizado</h3>
                 <p style="margin-top: 6px; font-size: 13px;">Arraste arquivos e pastas aqui ou use os botões de Upload!</p>
             </div>
         `;

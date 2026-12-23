@@ -34,10 +34,10 @@ function showToast(message, type = 'info', duration = 3500, action = null) {
     const toast = document.createElement('div');
     toast.style.padding = '12px 18px';
     toast.style.borderRadius = '8px';
-    toast.style.color = '#ffffff';
+    toast.style.color = 'var(--ink-1, #ffffff)';
     toast.style.fontSize = '13px';
     toast.style.fontWeight = '500';
-    toast.style.boxShadow = '0 6px 20px rgba(0, 0, 0, 0.6)';
+    toast.style.boxShadow = '0 6px 20px rgb(var(--shadow-rgb, 0 0 0) / calc(0.6 * var(--shadow-k, 1)))';
     toast.style.display = 'flex';
     toast.style.alignItems = 'center';
     toast.style.gap = '10px';
@@ -48,19 +48,19 @@ function showToast(message, type = 'info', duration = 3500, action = null) {
     
     let icon = 'ℹ️';
     if (type === 'success') {
-        toast.style.background = 'linear-gradient(135deg, #0f442b, #0a2e1d)';
+        toast.style.background = 'linear-gradient(135deg, var(--paper-1, #0f442b), var(--paper-1, #0a2e1d))';
         toast.style.border = '1px solid var(--accent-success)';
         icon = '✅';
     } else if (type === 'error') {
-        toast.style.background = 'linear-gradient(135deg, #440d1f, #2e0915)';
+        toast.style.background = 'linear-gradient(135deg, var(--paper-1, #440d1f), var(--paper-1, #2e0915))';
         toast.style.border = '1px solid var(--accent-danger)';
         icon = '⚠️';
     } else if (type === 'warning') {
-        toast.style.background = 'linear-gradient(135deg, #443209, #2b1f05)';
+        toast.style.background = 'linear-gradient(135deg, var(--paper-1, #443209), var(--paper-1, #2b1f05))';
         toast.style.border = '1px solid var(--accent-warning)';
         icon = '⏳';
     } else {
-        toast.style.background = 'linear-gradient(135deg, #1c0931, #140523)';
+        toast.style.background = 'linear-gradient(135deg, var(--paper-1, #1c0931), var(--paper-1, #140523))';
         toast.style.border = '1px solid var(--accent)';
     }
     

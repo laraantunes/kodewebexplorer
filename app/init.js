@@ -341,12 +341,14 @@ function openOptionsModal(defaultTab = 'workspace') {
     if (typeof loadWorkspaces === 'function') loadWorkspaces();
     if (localCheck) localCheck.checked = (IS_LOCAL === 1 || IS_LOCAL === true || IS_LOCAL === '1');
 
+    document.getElementById('opt-interface-theme').value = KodeWebTheme.get();
+
     switchOptionsTab(defaultTab);
     modal.classList.add('active');
 }
 
 function switchOptionsTab(tabName) {
-    ['workspace', 'security', 'about'].forEach(t => {
+    ['workspace', 'interface', 'security', 'about'].forEach(t => {
         const btn = document.getElementById(`tab-btn-${t}`);
         const view = document.getElementById(`tab-view-${t}`);
         if (btn) btn.classList.toggle('active', t === tabName);
@@ -467,7 +469,7 @@ function serverUpdatingOverlay() {
             <div class="modal-header"><span class="modal-title">Atualizando o KodeWeb Explorer Server</span></div>
             <div class="modal-body" style="text-align: center; padding: 26px 22px;">
                 <div class="kwx-su-icon" style="font-size: 34px; margin-bottom: 12px;">⏳</div>
-                <p class="kwx-su-text" style="color: #fff; font-size: 14px; line-height: 1.5;"></p>
+                <p class="kwx-su-text" style="color: var(--ink-1, #fff); font-size: 14px; line-height: 1.5;"></p>
                 <p class="kwx-su-note" style="font-size: 12px; margin-top: 10px; opacity: .75;">Não feche esta página: ela volta sozinha quando o Server responder.</p>
                 <div class="kwx-su-actions" style="display: none; gap: 10px; justify-content: center; margin-top: 18px;"></div>
             </div>
@@ -488,7 +490,7 @@ function setServerUpdating(icon, text, actions) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = a.primary ? 'btn-action' : 'btn-detail';
-        if (a.primary) Object.assign(b.style, { background: 'var(--accent)', color: '#fff', fontWeight: '600' });
+        if (a.primary) Object.assign(b.style, { background: 'var(--accent)', color: 'var(--on-accent, #fff)', fontWeight: '600' });
         b.textContent = a.label;
         b.addEventListener('click', a.onClick);
         box.appendChild(b);
@@ -714,7 +716,7 @@ async function openDestinationModal(actionType, overrideItems = null) {
         
         const rootLi = document.createElement('li');
         rootLi.className = 'tree-node';
-        rootLi.innerHTML = `<div class="tree-item dest-item active" data-dest="" onclick="selectDestItem('', this, false)"><span class="tree-icon" style="color: #00ff88;">🏠</span><span>Raiz</span></div>`;
+        rootLi.innerHTML = `<div class="tree-item dest-item active" data-dest="" onclick="selectDestItem('', this, false)"><span class="tree-icon" style="color: var(--accent-success, #00ff88);">🏠</span><span>Raiz</span></div>`;
         rootUl.appendChild(rootLi);
         
         res.folders.forEach(f => {

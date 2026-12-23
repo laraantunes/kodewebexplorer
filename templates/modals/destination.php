@@ -13,7 +13,7 @@
         </div>
         <div class="modal-footer">
             <button class="btn-detail" onclick="closeModal('modal-destination')">Cancelar</button>
-            <button class="btn-action" id="confirm-dest-btn" style="background: var(--accent); color: #fff;">Confirmar Destino</button>
+            <button class="btn-action" id="confirm-dest-btn" style="background: var(--accent); color: var(--on-accent, #fff);">Confirmar Destino</button>
         </div>
     </div>
 </div>

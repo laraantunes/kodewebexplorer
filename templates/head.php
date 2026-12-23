@@ -5,10 +5,12 @@
     <meta name="csrf-token" content="<?= htmlspecialchars(kwx_csrf_token()) ?>">
     <link rel="icon" type="image/svg+xml" href="logo.svg">
     <link rel="stylesheet" href="<?= kwx_asset('style.css') ?>">
+    <link rel="stylesheet" href="<?= kwx_asset('theme-light.css') ?>">
     
     <!-- PWA Configuration -->
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#140523">
+    <script src="<?= kwx_asset('app/theme.js') ?>"></script>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
