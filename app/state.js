@@ -96,7 +96,9 @@ function openTvMode() {
 }
 
 function navigateTo(targetPath) {
-    AppState.currentPath = targetPath.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+    // "\" separates folders only on a Windows server; on Linux it can be part of a name
+    const winServer = /^([A-Za-z]:|\\\\|\/\/)/.test(String(INITIAL_WORKSPACE));
+    AppState.currentPath = (winServer ? targetPath.replace(/\\/g, '/') : targetPath).replace(/^\/+|\/+$/g, '');
     localStorage.setItem('kw_explorer_path', AppState.currentPath);
     AppState.selectedItems = [];
     AppState.isSearching = false;

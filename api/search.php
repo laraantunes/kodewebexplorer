@@ -60,7 +60,7 @@ function search_recursive($dir, $q, &$results, $max) {
             $results[] = [
                 'name' => $item,
                 'path' => $rel,
-                'parent_path' => str_replace('\\', '/', $parentRel),
+                'parent_path' => kwx_slashes($parentRel),
                 'is_dir' => $isDir,
                 'size_formatted' => format_size($size),
                 'modified' => $mtime ? date('d/m/Y H:i', $mtime) : '-',

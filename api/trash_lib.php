@@ -113,7 +113,7 @@ function trash_restore($id, &$restoredTo) {
         trash_index_save($index);
         return false;
     }
-    $parentRel = dirname(str_replace('\\', '/', $entry['original']));
+    $parentRel = dirname(kwx_slashes($entry['original']));
     if ($parentRel === '.') $parentRel = '';
     $sameRoot = trash_is_current_root($entry);
     if ($sameRoot) {

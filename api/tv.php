@@ -85,7 +85,7 @@ try {
                 'success' => true,
                 'path' => $rel,
                 'name' => $rel === '' ? '' : basename($abs),
-                'parent' => $rel === '' ? null : (dirname($rel) === '.' ? '' : str_replace('\\', '/', dirname($rel))),
+                'parent' => $rel === '' ? null : (dirname($rel) === '.' ? '' : kwx_slashes(dirname($rel))),
                 'items' => $items,
                 'caps' => [
                     'image_thumbs' => function_exists('imagecreatetruecolor'),

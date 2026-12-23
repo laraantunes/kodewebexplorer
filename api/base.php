@@ -20,6 +20,14 @@ define('WORKSPACE_ROOT', $resolved !== false ? $resolved : str_replace('\\', '/'
 class KwxPathException extends Exception {}
 
 /**
+ * Uses "/" in a local path. Only on Windows: on Linux "\" is a valid character in a name,
+ * and turning a folder called "\" into "/" made "site/\" mean "site" (deleting one deleted the other).
+ */
+function kwx_slashes($path) {
+    return DIRECTORY_SEPARATOR === '\\' ? str_replace('\\', '/', (string)$path) : (string)$path;
+}
+
+/**
  * Converte um caminho relativo do Explorer para o caminho absoluto no servidor.
  * Qualquer segmento ".." (ou só de pontos/espaços, que o Windows reduz) é recusado,
  * então o resultado nunca sai de WORKSPACE_ROOT.
@@ -29,15 +37,19 @@ function get_absolute_path($relativePath) {
     if (strpos($relativePath, "\0") !== false) {
         throw new KwxPathException("Caminho inválido.");
     }
+    // ".." between backslashes is refused on every system, even where "\" is not a separator
+    if (preg_match('#(^|[\\\\/])\.\.([\\\\/]|$)#', $relativePath)) {
+        throw new KwxPathException("Caminho fora da raiz não é permitido.");
+    }
     $segments = [];
-    foreach (preg_split('#[\\\\/]+#', $relativePath) as $seg) {
+    foreach (preg_split('#/+#', kwx_slashes($relativePath)) as $seg) {
         if ($seg === '' || $seg === '.') continue;
         if ($seg === '..' || preg_match('/^[.\s]+$/', $seg)) {
             throw new KwxPathException("Caminho fora da raiz não é permitido.");
         }
         $segments[] = $seg;
     }
-    $root = rtrim(str_replace('\\', '/', WORKSPACE_ROOT), '/');
+    $root = rtrim(kwx_slashes(WORKSPACE_ROOT), '/');
     if (!$segments) {
         return $root === '' || substr($root, -1) === ':' ? $root . '/' : $root;
     }
@@ -66,8 +78,8 @@ function valid_item_name($name) {
  * Converte um caminho absoluto do servidor de volta para o caminho relativo da interface
  */
 function get_relative_path($absPath) {
-    $abs = rtrim(str_replace('\\', '/', $absPath), '/');
-    $root = rtrim(str_replace('\\', '/', WORKSPACE_ROOT), '/');
+    $abs = rtrim(kwx_slashes($absPath), '/');
+    $root = rtrim(kwx_slashes(WORKSPACE_ROOT), '/');
     
     if ($abs === $root) {
         return '';
